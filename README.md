@@ -1,0 +1,56 @@
+# Sensor-grounded Go2 missions
+
+A multimodal model operates a simulated Unitree Go2 through its onboard instruments. It chooses when to look, scan, walk, turn, stop or finish. MuJoCo simulates the leg motors, floor contacts and room. Live episodes have a fresh room, initial heading and sensor noise unless you supply a seed.
+
+## Run on Fedora x86-64
+
+Requires `uv`, Bubblewrap (`bwrap`), working user namespaces, and Mesa software EGL. The interactive viewer also needs a desktop session. The included Menagerie meshes and ONNX weights run on CPU.
+
+```bash
+uv sync --locked --python 3.12
+uv run --locked demo.py --offline
+uv run --locked --env-file .env demo.py "Explore the room and describe what you can see."
+OPENAI_MODEL=gpt-6-luna uv run --locked --env-file .env demo.py --headless --trial survey --report trial.json
+```
+
+Set `OPENAI_API_KEY` in your shell or in the ignored `.env` file. The default model is `gpt-6.2-sol`. Use `--offline` for a deterministic, sensor-reactive instrument check without a language model (default seed 42). Add `--headless` to skip the spectator window. A saved report records the seed, actions, sensor summaries, model usage and independent score where available. Pass its integer `--seed` to replay the layout. Live model decisions can vary.
+
+The paired live pilot used four held-out rooms. Both models gave the correct cylinder count in both survey rooms. Only one of the four approaches ended within the requested metre. [Pilot results and action records](experiments/README.md)
+
+## Information boundary
+
+The host runs the physics, simulated instruments and spectator viewer. It starts the agent in a separate Bubblewrap process with a private filesystem view, PID namespace and temporary directory. The agent can read its own code, public Python runtime and policy weights. The scene, seed, evaluator, desktop sockets, host memory, simulator bindings and evaluation files are outside that view. No simulator service listens on the network. The worker uses its network connection for the OpenAI API and communicates with the simulator over two anonymous pipes. Failure to start Bubblewrap aborts the run.
+
+The pipe accepts instrument reads and twelve bounded joint position targets. A simulated motor servo reads noisy encoders and applies torque at 500 Hz. The existing ONNX policy runs at 50 Hz inside the isolated process. Its previous inputs from MuJoCo’s exact angular velocity and rotation matrix are replaced by noisy gyroscope readings and a gravity direction estimated from accelerometer and gyro measurements. Relative yaw integrates the gyroscope and can drift. Walking tools report commanded duration, loads, and clearance failures. They have no global XY estimate or map.
+
+The LLM receives the forward left RGB image when it calls `observe`, a stereo depth summary, and body-relative range sectors when it calls `scan`. `walk` and `turn` accept relative motion requests. The harness keeps the most recent six action records and model-written notes. It forwards tool failures for replanning. `complete_mission` records the agent’s own claim. Only after the process exits does an independent scorer compare that claim with the private world and pose trace.
+
+## Simulated instruments
+
+Mount coordinates are metres from the Go2 base origin (forward, left, up). These are representative ZED 2i wide-lens and Ouster OS1 configurations. Exact platform SKUs, mount transforms, payload inertias and noise calibration were unavailable.
+
+| Instrument | Simulated measurement |
+| --- | --- |
+| ZED stereo | Front mount at x=0.255, z=0.105, left/right y=±0.06, pitched 7° down. Two rectified 256×144 RGB images at 5 Hz, 70° vertical FOV, 120 mm baseline and independent pixel noise. |
+| Stereo depth | OpenCV StereoSGBM on the two grayscale frames, left/right consistency and texture checks, accepted range 0.30–6 m. Image thirds report median optical-axis depth and the packet reports valid coverage. Blank surfaces frequently give missing depth. |
+| Ouster-style LiDAR | Top mount at z=0.18. A 360° snapshot every 0.1 s, seven elevation rings over ±22.5°, 72 azimuths, range 0.35–12 m, 1.5 cm Gaussian range noise and 1% dropout. Only beam distances leave the transducer. |
+| IMU | Menagerie’s body-mounted IMU site. Specific force and angular rate sampled for the 50 Hz policy with seeded bias, white noise and clipping. No global heading sensor. |
+| Encoders and feet | Position and velocity per joint for the 500 Hz servo and 50 Hz policy. Four touch pads report noisy normal load (0–300 N) at the feet. |
+
+The virtual optics use fixed pinholes. The LiDAR omits spinning-scan distortion, surface reflectivity and multipath. Sensor rates, ranges and beam counts are reduced for this CPU demo. To extend the rig, add a trusted transducer in `configure_rig` and register its acquisition callback and rate through `Rig.register_sensor`. RealSense active stereo and Prophesee event streams would need their own measurement models. The same sensor/position-target interface can be implemented by a different backend. [Stereolabs optics](https://support.stereolabs.com/articles/8809264540-what-is-the-camera-focal-length-and-field-of-view) · [ZED specifications](https://docs.stereolabs.com/docs/products/cameras/zed/specifications) · [OS1 datasheet](https://data.ouster.io/downloads/datasheets/datasheet-revc-v2p1-os1.pdf)
+
+## Bounds and validation
+
+Each episode allows 75 simulated seconds, a 480-second worker communication deadline, 16 model decisions, 384 output tokens per decision and eight low-detail images. Up to 16 SDK counting requests enforce a cumulative limit of 48,000 input tokens before generation. SDK retries are disabled. Each instrument retains only its latest bounded sample. The native viewer shows each motion as it happens. Physics pauses while the model deliberates.
+
+```bash
+MUJOCO_GL=egl EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=true LP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 uv run --locked python -m unittest discover -s tests -v
+free -h
+systemd-run --user --scope -p MemoryMax=1800M -p MemorySwapMax=0 -p CPUQuota=150% timeout -k 5 500 .venv/bin/python demo.py --offline
+```
+
+Tests include a textured calibration wall, encoder/IMU-only walking, foot contacts and signed turns. Changing an occluded object’s position, name and color and moving a spectator camera must leave every onboard packet identical for the same noise seed. Tests also launch the actual isolated process and probe private files, imported modules, credentials and inherited descriptors.
+
+In the five-second gait check at a commanded 0.5 m/s, the original controller advanced 2.02 m. With sensor-only inputs it advanced 2.08 m and each foot changed contact state 27–29 times. The seed-42 offline viewer run peaked at 782 MiB across the process group and produced a report byte-identical to two headless runs.
+
+The robot XML and meshes come from MuJoCo Menagerie (`79a68d4`); the viewer uses reduced-detail visual meshes. The 771 KB flat-terrain policy is `diasAiMaster/unitree-go2-velocity-flat` (`9a723b7`). Both licenses are included under `assets`. [Menagerie Go2](https://github.com/google-deepmind/mujoco_menagerie/tree/79a68d43c43bf2a2b281495be4c0fe7759506db2/unitree_go2) · [Pretrained policy and configuration](https://huggingface.co/diasAiMaster/unitree-go2-velocity-flat/tree/9a723b7ab0784cd86abb942836aa1f208ddde891)
