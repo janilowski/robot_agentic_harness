@@ -1,0 +1,18 @@
+[project]
+name = "go2-missions"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "glfw==2.11.0",
+    "mujoco==3.8.0",
+    "opencv-python-headless>=4.10,<5",
+    "numpy>=2,<3",
+    "onnxruntime>=1.22,<2",
+    "openai>=2,<3",
+]
+
+[dependency-groups]
+dev = ["httpx>=0.28,<1"]
+
+[tool.uv]
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]

@@ -1,0 +1,13 @@
+<mujoco model="Go2 mission arena">
+  <include file="assets/go2/go2.xml"/>
+  <compiler meshdir="assets/go2/visual" usethread="false"/>
+  <statistic center="0.5 0 0.25" extent="3"/>
+  <asset>
+    <texture name="tiles" type="2d" builtin="checker" rgb1=".22 .29 .33" rgb2=".29 .37 .40" width="128" height="128"/>
+    <material name="floor" texture="tiles" texrepeat="1 1" texuniform="true"/>
+  </asset>
+  <worldbody>
+    <light pos="-2 -3 5" dir=".3 .45 -1" directional="true" diffuse=".65 .65 .65" specular=".12 .12 .12" castshadow="false"/>
+    <geom name="ground" type="plane" size="0 0 .1" material="floor"/>
+  </worldbody>
+</mujoco>
