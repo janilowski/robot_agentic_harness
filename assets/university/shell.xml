@@ -1,0 +1,224 @@
+<mujocoinclude>
+  <body name="room_shell">
+    <geom name="lab_floor" type="box" pos="0 0 -0.045" size="3.1 2.975 0.045" material="floor"/>
+    <body name="floor_markings">
+      <include file="markings.xml"/>
+    </body>
+    <body name="entry_wall" pos="0 2.875 0">
+      <geom name="board_wall" type="box" pos="-0.585 0.06 1.475" size="2.415 0.06 1.475" material="plaster"/>
+      <geom type="box" pos="2.89 0.06 1.475" size="0.11 0.06 1.475" material="plaster"/>
+      <geom name="entry_wall_finish" class="lab_detail" pos="-0.585 -0.001 1.475" size="2.415 1.475 0.001" material="entry_plaster" xyaxes="1 0 0 0 0 1"/>
+      <geom name="door_lintel" type="box" pos="2.305 0.06 2.5" size="0.475 0.06 0.45" material="plaster"/>
+      <geom class="lab_detail" pos="2.305 -0.001 2.5" size="0.475 0.45 0.001" material="entry_lintel" xyaxes="1 0 0 0 0 1"/>
+      <geom class="lab_detail" pos="2.89 -0.001 1.475" size="0.11 1.475 0.001" material="entry_jamb" xyaxes="1 0 0 0 0 1"/>
+      <geom class="lab_detail" pos="-0.585 -0.009 0.044" size="2.415 0.009 0.044" material="plinth"/>
+      <geom class="lab_detail" pos="2.89 -0.009 0.044" size="0.11 0.009 0.044" material="plinth"/>
+      <body name="whiteboard" pos="-.325 0 1.54">
+        <geom name="board_frame" type="box" pos="0 -0.031 0" size="1.54 0.031 0.632" material="fixture_metal"/>
+        <geom name="writing_surface" class="lab_detail" pos="0 -0.064 0" size="1.52 0.615 0.001" material="marker_board" xyaxes="1 0 0 0 0 1"/>
+        <geom name="pen_tray" class="lab_detail" pos="0.98 -0.079 -0.641" size="0.285 0.043 0.012" material="fixture_metal"/>
+        <geom class="lab_detail" pos="-1.526 -0.065 -0.617" size="0.014 0.007 0.015" material="dark_trim"/>
+        <geom class="lab_detail" pos="-1.526 -0.065 0.617" size="0.014 0.007 0.015" material="dark_trim"/>
+        <geom class="lab_detail" pos="1.526 -0.065 -0.617" size="0.014 0.007 0.015" material="dark_trim"/>
+        <geom class="lab_detail" pos="1.526 -0.065 0.617" size="0.014 0.007 0.015" material="dark_trim"/>
+      </body>
+      <body name="entrance">
+        <geom type="box" pos="1.804 -0.016 1.025" size="0.032 0.024 1.025" material="fixture_metal"/>
+        <geom type="box" pos="2.806 -0.016 1.025" size="0.032 0.024 1.025" material="fixture_metal"/>
+        <geom type="box" pos="2.305 -0.016 2.065" size="0.534 0.024 0.025" material="fixture_metal"/>
+        <geom name="sign_housing" class="lab_detail" pos="2.3 -0.04 2.34" size="0.187 0.04 0.078" material="window_frame"/>
+        <geom name="exit_pictogram" class="lab_detail" pos="2.3 -0.082 2.34" size="0.165 0.0585 0.001" material="exit_sign" xyaxes="1 0 0 0 0 1"/>
+        <body name="entry_door" pos="2.763 .035 0" euler="0 0 1.50">
+          <geom name="open_door" type="box" pos="-0.458 0 1.016" size="0.458 0.022 1.009" material="door_paint"/>
+          <geom type="capsule" fromto="-.82 -0.023 1.02 -.82 -0.076 1.02" size=".018" material="fixture_metal"/>
+          <geom type="capsule" fromto="-.82 -0.077 1.02 -.713 -0.077 1.02" size=".012" material="fixture_metal"/>
+          <geom type="capsule" fromto="-.82 0.023 1.02 -.82 0.076 1.02" size=".018" material="fixture_metal"/>
+          <geom type="capsule" fromto="-.82 0.077 1.02 -.713 0.077 1.02" size=".012" material="fixture_metal"/>
+        </body>
+        <geom name="entry_floor" type="box" pos="2.795 0.82 -0.045" size="1.015 0.82 0.045" material="floor"/>
+        <geom name="hall_backing" type="box" pos="2.795 1.65 1.475" size="1.015 0.055 1.475" material="plaster"/>
+        <geom type="box" pos="1.78 0.85 1.475" size="0.05 0.81 1.475" material="plaster"/>
+        <geom type="box" pos="3.81 0.85 1.475" size="0.05 0.81 1.475" material="plaster"/>
+        <geom name="hall_ceiling" type="box" pos="2.795 0.83 2.985" size="1.015 0.83 0.035" material="ceiling_tile"/>
+        <geom name="hall_door" type="box" pos="3.12 1.575 1.015" size="0.451 0.025 1.015" material="window_frame"/>
+        <geom class="lab_detail" pos="3.12 1.547 1.03" size="0.3725 0.88 0.001" material="hall_glass" xyaxes="1 0 0 0 0 1"/>
+        <geom name="hall_return" type="box" pos="3.295 0.06 1.475" size="0.515 0.06 1.475" material="plaster"/>
+      </body>
+      <body name="door_controls" pos="1.55 0 1.33" childclass="lab_detail">
+        <geom class="lab_detail" pos="-0.22 -0.023 0" size="0.033 0.023 0.104" material="socket_ivory"/>
+        <geom class="lab_detail" pos="-0.109 -0.023 0.048" size="0.045 0.023 0.066" material="socket_ivory"/>
+        <geom class="lab_detail" pos="0.02 -0.023 0.07" size="0.057 0.023 0.063" material="socket_ivory"/>
+        <geom class="lab_detail" pos="0.02 -0.023 0.22" size="0.059 0.023 0.067" material="socket_ivory"/>
+        <geom class="lab_detail" pos="0.13 -0.023 0.065" size="0.037 0.023 0.039" material="socket_ivory"/>
+        <geom class="lab_detail" pos="0.12 -0.023 -0.135" size="0.045 0.023 0.055" material="socket_ivory"/>
+        <geom class="lab_detail" pos="0.015 -0.023 -0.125" size="0.037 0.023 0.041" material="socket_ivory"/>
+        <geom class="lab_detail" pos="-0.108 -0.049 0.066" size="0.0295 0.018 0.001" material="window_frame" xyaxes="1 0 0 0 0 1"/>
+        <geom class="lab_detail" pos="0.02 -0.049 0.09" size="0.0295 0.018 0.001" material="window_frame" xyaxes="1 0 0 0 0 1"/>
+        <geom class="lab_detail" pos="0.02 -0.049 0.24" size="0.0295 0.018 0.001" material="window_frame" xyaxes="1 0 0 0 0 1"/>
+        <geom class="lab_detail" pos="0.12 -0.049 -0.11" size="0.0295 0.018 0.001" material="window_frame" xyaxes="1 0 0 0 0 1"/>
+      </body>
+    </body>
+    <body name="window_wall" pos="0 -2.875 0" euler="0 0 3.141593">
+      <geom name="wall_below_windows" type="box" pos="0 0.07 0.485" size="3 0.07 0.485" material="plaster"/>
+      <geom name="window_header" type="box" pos="0 -0.013 2.698" size="3 0.153 0.252" material="plaster"/>
+      <geom name="window_left_reveal" type="box" pos="-2.675 0.07 1.71" size="0.325 0.07 0.74" material="plaster"/>
+      <geom name="window_right_reveal" type="box" pos="2.875 0.07 1.71" size="0.125 0.07 0.74" material="plaster"/>
+      <geom class="lab_detail" pos="0 -0.009 0.044" size="3 0.009 0.044" material="plinth"/>
+      <geom name="window_sill" type="box" pos="0.2 -0.046 0.985" size="2.59 0.094 0.035" material="duct"/>
+      <body name="window_1" pos="-1.7125 0 1.724">
+        <geom type="box" pos="0 0.043 0" size="0.6375 0.03 0.727" material="window_frame"/>
+        <geom class="lab_detail" pos="0 0.011 0" size="0.603 0.68 0.001" material="glass_1" xyaxes="1 0 0 0 0 1"/>
+        <geom class="lab_detail" pos="0.5985 -0.014 -0.01" size="0.011 0.026 0.057" material="fixture_metal"/>
+      </body>
+      <body name="window_2" pos="-0.4375 0 1.724">
+        <geom type="box" pos="0 0.043 0" size="0.6375 0.03 0.727" material="window_frame"/>
+        <geom class="lab_detail" pos="0 0.011 0" size="0.603 0.68 0.001" material="glass_2" xyaxes="1 0 0 0 0 1"/>
+        <geom class="lab_detail" pos="0.5985 -0.014 -0.01" size="0.011 0.026 0.057" material="fixture_metal"/>
+      </body>
+      <body name="window_3" pos="0.8375 0 1.724">
+        <geom type="box" pos="0 0.043 0" size="0.6375 0.03 0.727" material="window_frame"/>
+        <geom class="lab_detail" pos="0 0.011 0" size="0.603 0.68 0.001" material="glass_3" xyaxes="1 0 0 0 0 1"/>
+        <geom class="lab_detail" pos="0.5985 -0.014 -0.01" size="0.011 0.026 0.057" material="fixture_metal"/>
+      </body>
+      <body name="window_4" pos="2.1125 0 1.724">
+        <geom type="box" pos="0 0.043 0" size="0.6375 0.03 0.727" material="window_frame"/>
+        <geom class="lab_detail" pos="0 0.011 0" size="0.603 0.68 0.001" material="glass_4" xyaxes="1 0 0 0 0 1"/>
+        <geom class="lab_detail" pos="0.5985 -0.014 -0.01" size="0.011 0.026 0.057" material="fixture_metal"/>
+      </body>
+    </body>
+    <body name="screen_wall" pos="3 0 0" euler="0 0 -1.5708">
+      <geom name="screen_partition" type="box" pos="0 0.06 1.475" size="2.9 0.06 1.475" material="plaster"/>
+      <geom name="screen_wall_finish" class="lab_detail" pos="0 -0.001 1.475" size="2.875 1.475 0.001" material="screen_plaster" xyaxes="1 0 0 0 0 1"/>
+      <geom class="lab_detail" pos="0 -0.009 0.044" size="2.875 0.009 0.044" material="plinth"/>
+      <geom type="box" pos="0 -0.027 0.834" size="2.875 0.027 0.077" material="duct"/>
+      <geom class="lab_detail" pos="0 -0.054 0.899" size="2.875 0.003 0.003" material="ceiling_rail"/>
+      <geom class="lab_detail" pos="-1.85 -0.06 0.841" size="0.109 0.006 0.034" material="socket_ivory"/>
+      <geom class="lab_detail" type="cylinder" pos="-1.911 -.07 .843" xyaxes="1 0 0 0 0 1" size=".023 .002" material="socket_red"/>
+      <geom class="lab_detail" type="cylinder" pos="-1.836 -.07 .843" xyaxes="1 0 0 0 0 1" size=".023 .002" material="socket_red"/>
+      <geom class="lab_detail" type="cylinder" pos="-1.778 -.07 .843" xyaxes="1 0 0 0 0 1" size=".023 .002" material="fixture_metal"/>
+      <geom class="lab_detail" pos="-0.95 -0.06 0.841" size="0.109 0.006 0.034" material="socket_ivory"/>
+      <geom class="lab_detail" type="cylinder" pos="-1.011 -.07 .843" xyaxes="1 0 0 0 0 1" size=".023 .002" material="fixture_metal"/>
+      <geom class="lab_detail" type="cylinder" pos="-0.936 -.07 .843" xyaxes="1 0 0 0 0 1" size=".023 .002" material="fixture_metal"/>
+      <geom class="lab_detail" type="cylinder" pos="-0.878 -.07 .843" xyaxes="1 0 0 0 0 1" size=".023 .002" material="fixture_metal"/>
+      <geom class="lab_detail" pos="0.32 -0.06 0.841" size="0.109 0.006 0.034" material="socket_ivory"/>
+      <geom class="lab_detail" type="cylinder" pos="0.259 -.07 .843" xyaxes="1 0 0 0 0 1" size=".023 .002" material="socket_red"/>
+      <geom class="lab_detail" type="cylinder" pos="0.334 -.07 .843" xyaxes="1 0 0 0 0 1" size=".023 .002" material="socket_red"/>
+      <geom class="lab_detail" type="cylinder" pos="0.392 -.07 .843" xyaxes="1 0 0 0 0 1" size=".023 .002" material="fixture_metal"/>
+      <geom class="lab_detail" pos="0.92 -0.06 0.841" size="0.109 0.006 0.034" material="socket_ivory"/>
+      <geom class="lab_detail" type="cylinder" pos="0.859 -.07 .843" xyaxes="1 0 0 0 0 1" size=".023 .002" material="fixture_metal"/>
+      <geom class="lab_detail" type="cylinder" pos="0.934 -.07 .843" xyaxes="1 0 0 0 0 1" size=".023 .002" material="fixture_metal"/>
+      <geom class="lab_detail" type="cylinder" pos="0.992 -.07 .843" xyaxes="1 0 0 0 0 1" size=".023 .002" material="fixture_metal"/>
+      <geom class="lab_detail" pos="2.29 -0.06 0.841" size="0.109 0.006 0.034" material="socket_ivory"/>
+      <geom class="lab_detail" type="cylinder" pos="2.229 -.07 .843" xyaxes="1 0 0 0 0 1" size=".023 .002" material="socket_red"/>
+      <geom class="lab_detail" type="cylinder" pos="2.304 -.07 .843" xyaxes="1 0 0 0 0 1" size=".023 .002" material="socket_red"/>
+      <geom class="lab_detail" type="cylinder" pos="2.362 -.07 .843" xyaxes="1 0 0 0 0 1" size=".023 .002" material="fixture_metal"/>
+      <geom class="lab_detail" pos="-2.77 -0.02 1.94" size="0.085 0.021 1.01" material="duct"/>
+      <body name="projection_screen" pos="-.225 0 0">
+        <geom name="roller" type="box" pos="0 -0.105 2.908" size="1.14 0.073 0.042" material="socket_ivory"/>
+        <geom name="screen_border" type="box" pos="0 -0.089 2.098" size="0.985 0.012 0.742" material="dark_trim"/>
+        <geom name="projection_fabric" class="lab_detail" pos="0 -0.103 2.099" size="0.945 0.708 0.001" material="screen_fabric" xyaxes="1 0 0 0 0 1"/>
+        <geom name="screen_weight" type="box" pos="0 -0.104 1.357" size="0.984 0.019 0.012" material="dark_trim"/>
+      </body>
+    </body>
+    <body name="rack_wall" pos="-3 0 0" euler="0 0 1.5708">
+      <geom name="rack_partition" type="box" pos="0 0.06 1.475" size="2.9 0.06 1.475" material="plaster"/>
+      <geom name="rack_wall_finish" class="lab_detail" pos="0 -0.001 1.475" size="2.875 1.475 0.001" material="rack_plaster" xyaxes="1 0 0 0 0 1"/>
+      <geom class="lab_detail" pos="0 -0.009 0.044" size="2.875 0.009 0.044" material="plinth"/>
+      <geom type="box" pos="0 -0.027 0.834" size="2.875 0.027 0.077" material="duct"/>
+      <geom class="lab_detail" pos="0 -0.054 0.899" size="2.875 0.003 0.003" material="ceiling_rail"/>
+      <geom class="lab_detail" pos="-1.85 -0.06 0.841" size="0.109 0.006 0.034" material="socket_ivory"/>
+      <geom class="lab_detail" type="cylinder" pos="-1.911 -.07 .843" xyaxes="1 0 0 0 0 1" size=".023 .002" material="socket_red"/>
+      <geom class="lab_detail" type="cylinder" pos="-1.836 -.07 .843" xyaxes="1 0 0 0 0 1" size=".023 .002" material="socket_red"/>
+      <geom class="lab_detail" type="cylinder" pos="-1.778 -.07 .843" xyaxes="1 0 0 0 0 1" size=".023 .002" material="fixture_metal"/>
+      <geom class="lab_detail" pos="-0.95 -0.06 0.841" size="0.109 0.006 0.034" material="socket_ivory"/>
+      <geom class="lab_detail" type="cylinder" pos="-1.011 -.07 .843" xyaxes="1 0 0 0 0 1" size=".023 .002" material="fixture_metal"/>
+      <geom class="lab_detail" type="cylinder" pos="-0.936 -.07 .843" xyaxes="1 0 0 0 0 1" size=".023 .002" material="fixture_metal"/>
+      <geom class="lab_detail" type="cylinder" pos="-0.878 -.07 .843" xyaxes="1 0 0 0 0 1" size=".023 .002" material="fixture_metal"/>
+      <geom class="lab_detail" pos="0.32 -0.06 0.841" size="0.109 0.006 0.034" material="socket_ivory"/>
+      <geom class="lab_detail" type="cylinder" pos="0.259 -.07 .843" xyaxes="1 0 0 0 0 1" size=".023 .002" material="socket_red"/>
+      <geom class="lab_detail" type="cylinder" pos="0.334 -.07 .843" xyaxes="1 0 0 0 0 1" size=".023 .002" material="socket_red"/>
+      <geom class="lab_detail" type="cylinder" pos="0.392 -.07 .843" xyaxes="1 0 0 0 0 1" size=".023 .002" material="fixture_metal"/>
+      <geom class="lab_detail" pos="0.92 -0.06 0.841" size="0.109 0.006 0.034" material="socket_ivory"/>
+      <geom class="lab_detail" type="cylinder" pos="0.859 -.07 .843" xyaxes="1 0 0 0 0 1" size=".023 .002" material="fixture_metal"/>
+      <geom class="lab_detail" type="cylinder" pos="0.934 -.07 .843" xyaxes="1 0 0 0 0 1" size=".023 .002" material="fixture_metal"/>
+      <geom class="lab_detail" type="cylinder" pos="0.992 -.07 .843" xyaxes="1 0 0 0 0 1" size=".023 .002" material="fixture_metal"/>
+      <geom class="lab_detail" pos="2.29 -0.06 0.841" size="0.109 0.006 0.034" material="socket_ivory"/>
+      <geom class="lab_detail" type="cylinder" pos="2.229 -.07 .843" xyaxes="1 0 0 0 0 1" size=".023 .002" material="socket_red"/>
+      <geom class="lab_detail" type="cylinder" pos="2.304 -.07 .843" xyaxes="1 0 0 0 0 1" size=".023 .002" material="socket_red"/>
+      <geom class="lab_detail" type="cylinder" pos="2.362 -.07 .843" xyaxes="1 0 0 0 0 1" size=".023 .002" material="fixture_metal"/>
+      <geom class="lab_detail" pos="2.45 -0.02 1.94" size="0.085 0.021 1.01" material="duct"/>
+    </body>
+    <body name="projector_mount" pos="-1.44 .02 2.86">
+      <geom type="box" pos="0 0 0.056" size="0.047 0.06 0.034" material="fixture_metal"/>
+      <geom name="projector_housing" type="box" pos="0 0 -0.03" size="0.155 0.175 0.057" material="socket_ivory"/>
+      <geom class="lab_detail" type="cylinder" pos=".156 .087 -.033" xyaxes="0 1 0 0 0 1" size=".035 .004" material="dark_trim"/>
+      <geom class="lab_detail" type="capsule" fromto="-1.11 -1.12 -0.78 -0.98 -1.03 -0.83" size=".0055" material="dark_trim"/>
+      <geom class="lab_detail" type="capsule" fromto="-0.98 -1.03 -0.83 -0.83 -0.93 -0.824" size=".0055" material="dark_trim"/>
+      <geom class="lab_detail" type="capsule" fromto="-0.83 -0.93 -0.824 -0.68 -0.8 -0.77" size=".0055" material="dark_trim"/>
+      <geom class="lab_detail" type="capsule" fromto="-0.68 -0.8 -0.77 -0.52 -0.65 -0.65" size=".0055" material="dark_trim"/>
+      <geom class="lab_detail" type="capsule" fromto="-0.52 -0.65 -0.65 -0.38 -0.5 -0.51" size=".0055" material="dark_trim"/>
+      <geom class="lab_detail" type="capsule" fromto="-0.38 -0.5 -0.51 -0.26 -0.36 -0.35" size=".0055" material="dark_trim"/>
+      <geom class="lab_detail" type="capsule" fromto="-0.26 -0.36 -0.35 -0.16 -0.23 -0.17" size=".0055" material="dark_trim"/>
+      <geom class="lab_detail" type="capsule" fromto="-0.16 -0.23 -0.17 -0.09 -0.13 -0.035" size=".0055" material="dark_trim"/>
+    </body>
+    <body name="suspended_ceiling">
+      <geom name="ceiling" type="box" pos="0 0 2.993" size="3.1 2.975 0.043" material="ceiling_tile"/>
+      <replicate count="10" offset="0.6 0 0">
+        <geom class="lab_detail" pos="-2.7 0 2.947" size="0.006 2.875 0.003" material="ceiling_rail"/>
+      </replicate>
+      <replicate count="10" offset="0 0.6 0">
+        <geom class="lab_detail" pos="0 -2.7 2.947" size="3 0.006 0.003" material="ceiling_rail"/>
+      </replicate>
+      <geom class="lab_detail" pos="-1.8 -1.8 2.94" size="0.292 0.292 0.008" material="fixture_metal"/>
+      <geom class="lab_detail" pos="-1.8 -1.8 2.929" size="0.267 0.27 0.003" material="lit_panel"/>
+      <geom class="lab_detail" pos="-1.8 0 2.94" size="0.292 0.292 0.008" material="fixture_metal"/>
+      <geom class="lab_detail" pos="-1.8 0 2.929" size="0.267 0.27 0.003" material="lamp_grid"/>
+      <geom class="lab_detail" pos="-1.8 1.8 2.94" size="0.292 0.292 0.008" material="fixture_metal"/>
+      <geom class="lab_detail" pos="-1.8 1.8 2.929" size="0.267 0.27 0.003" material="lit_panel"/>
+      <geom class="lab_detail" pos="0 -1.8 2.94" size="0.292 0.292 0.008" material="fixture_metal"/>
+      <geom class="lab_detail" pos="0 -1.8 2.929" size="0.267 0.27 0.003" material="lit_panel"/>
+      <geom class="lab_detail" pos="0 0 2.94" size="0.292 0.292 0.008" material="fixture_metal"/>
+      <geom class="lab_detail" pos="0 0 2.929" size="0.267 0.27 0.003" material="lamp_grid"/>
+      <geom class="lab_detail" pos="0 1.8 2.94" size="0.292 0.292 0.008" material="fixture_metal"/>
+      <geom class="lab_detail" pos="0 1.8 2.929" size="0.267 0.27 0.003" material="lit_panel"/>
+      <geom class="lab_detail" pos="1.8 -1.8 2.94" size="0.292 0.292 0.008" material="fixture_metal"/>
+      <geom class="lab_detail" pos="1.8 -1.8 2.929" size="0.267 0.27 0.003" material="lit_panel"/>
+      <geom class="lab_detail" pos="1.8 0 2.94" size="0.292 0.292 0.008" material="fixture_metal"/>
+      <geom class="lab_detail" pos="1.8 0 2.929" size="0.267 0.27 0.003" material="lamp_grid"/>
+      <geom class="lab_detail" pos="1.8 1.8 2.94" size="0.292 0.292 0.008" material="fixture_metal"/>
+      <geom class="lab_detail" pos="1.8 1.8 2.929" size="0.267 0.27 0.003" material="lit_panel"/>
+      <body pos="-1.8 -0.6 2.926">
+        <geom class="lab_detail" pos="0 0 0" size="0.3 0.3 0.015" material="ac_trim"/>
+        <geom class="lab_detail" pos="0 0 -0.017" size="0.247 0.246 0.005" material="dark_trim"/>
+        <geom class="lab_detail" pos="0 0 -0.024" size="0.22 0.22 0.003" material="ac_grille"/>
+        <replicate count="15" offset="0.024 0 0">
+          <geom class="lab_detail" pos="-0.169 0 -0.029" size="0.004 0.2 0.002" material="ac_trim"/>
+        </replicate>
+      </body>
+      <body pos="-1.8 0.6 2.926">
+        <geom class="lab_detail" pos="0 0 0" size="0.3 0.3 0.015" material="ac_trim"/>
+        <geom class="lab_detail" pos="0 0 -0.017" size="0.247 0.246 0.005" material="dark_trim"/>
+        <geom class="lab_detail" pos="0 0 -0.024" size="0.22 0.22 0.003" material="ac_grille"/>
+        <replicate count="15" offset="0.024 0 0">
+          <geom class="lab_detail" pos="-0.169 0 -0.029" size="0.004 0.2 0.002" material="ac_trim"/>
+        </replicate>
+      </body>
+      <body pos="1.8 -0.6 2.926">
+        <geom class="lab_detail" pos="0 0 0" size="0.3 0.3 0.015" material="ac_trim"/>
+        <geom class="lab_detail" pos="0 0 -0.017" size="0.247 0.246 0.005" material="dark_trim"/>
+        <geom class="lab_detail" pos="0 0 -0.024" size="0.22 0.22 0.003" material="ac_grille"/>
+        <replicate count="15" offset="0.024 0 0">
+          <geom class="lab_detail" pos="-0.169 0 -0.029" size="0.004 0.2 0.002" material="ac_trim"/>
+        </replicate>
+      </body>
+      <body pos="1.8 0.6 2.926">
+        <geom class="lab_detail" pos="0 0 0" size="0.3 0.3 0.015" material="ac_trim"/>
+        <geom class="lab_detail" pos="0 0 -0.017" size="0.247 0.246 0.005" material="dark_trim"/>
+        <geom class="lab_detail" pos="0 0 -0.024" size="0.22 0.22 0.003" material="ac_grille"/>
+        <replicate count="15" offset="0.024 0 0">
+          <geom class="lab_detail" pos="-0.169 0 -0.029" size="0.004 0.2 0.002" material="ac_trim"/>
+        </replicate>
+      </body>
+    </body>
+  </body>
+</mujocoinclude>

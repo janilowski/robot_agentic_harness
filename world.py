@@ -12,15 +12,17 @@ from rig import Rig, configure_rig
 
 MAX_SECONDS = 75
 ROOT = Path(__file__).resolve().parent
+ARENA = "arena"
+SCENES = {ARENA: "scene.xml", "university": "university.xml"}
 
 
 class World:
-    def __init__(self, seed):
+    def __init__(self, seed, scene=ARENA):
         layout, noise = np.random.SeedSequence(seed).spawn(2)
         rng = np.random.default_rng(layout)
-        spec = mj.MjSpec.from_file(str(ROOT / "scene.xml"))
+        spec = mj.MjSpec.from_file(str(ROOT / SCENES[scene]))
         configure_rig(spec)
-        self.objects = configure_world(spec, rng)
+        self.objects = configure_world(spec, rng) if scene == ARENA else []
         self.model = model = spec.compile()
         self.data = d = mj.MjData(model)
         names = [f"{leg}_{part}" for leg in LEGS for part in ("hip", "thigh", "calf")]
@@ -31,8 +33,9 @@ class World:
         self._motors = [model.actuator(name).id for name in names]
         self._substeps = round(PERIOD / model.opt.timestep)
         d.qpos[2] = 0.4
-        yaw = rng.uniform(-math.pi, math.pi)
-        d.qpos[3:7] = [math.cos(yaw / 2), 0, 0, math.sin(yaw / 2)]
+        if scene == ARENA:
+            yaw = rng.uniform(-math.pi, math.pi)
+            d.qpos[3:7] = [math.cos(yaw / 2), 0, 0, math.sin(yaw / 2)]
         d.qpos[model.jnt_qposadr[ids]] = REST
         mj.mj_forward(model, d)
         self._rig = Rig(model, d, int(noise.generate_state(1)[0]))

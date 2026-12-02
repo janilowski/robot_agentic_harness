@@ -1,0 +1,51 @@
+<mujocoinclude>
+  <texture name="floor_image" type="2d" file="textures/floor.png"/>
+  <material name="floor" texture="floor_image" texrepeat="14 14" specular=".08"/>
+  <texture name="lab_maple_image" type="2d" file="textures/maple.png"/>
+  <material name="lab_maple" texture="lab_maple_image" specular=".08"/>
+  <texture name="exit_sign_image" type="2d" file="textures/exit.png"/>
+  <material name="exit_sign" texture="exit_sign_image" emission=".13" specular=".08"/>
+  <texture name="screen_fabric_image" type="2d" file="textures/screen.png"/>
+  <material name="screen_fabric" texture="screen_fabric_image" specular=".08"/>
+  <texture name="lamp_grid_image" type="2d" file="textures/ceiling_light.png"/>
+  <material name="lamp_grid" texture="lamp_grid_image" emission=".52" specular=".08"/>
+  <material name="marker_board" rgba=".92 .93 .92 1" specular=".18"/>
+  <texture name="lab_rack_left_image" type="2d" file="textures/rack_network.png"/>
+  <material name="lab_rack_left" texture="lab_rack_left_image" specular=".08"/>
+  <texture name="lab_rack_right_image" type="2d" file="textures/rack_cables.png"/>
+  <material name="lab_rack_right" texture="lab_rack_right_image" specular=".08"/>
+  <texture name="rack_plaster_image" type="2d" file="textures/rack_plaster.png"/>
+  <material name="rack_plaster" texture="rack_plaster_image" specular=".08"/>
+  <texture name="entry_plaster_image" type="2d" file="textures/entry_plaster.png"/>
+  <material name="entry_plaster" texture="entry_plaster_image" specular=".08"/>
+  <texture name="screen_plaster_image" type="2d" file="textures/screen_plaster.png"/>
+  <material name="screen_plaster" texture="screen_plaster_image" specular=".08"/>
+  <texture name="entry_jamb_image" type="2d" file="textures/entry_jamb.png"/>
+  <material name="entry_jamb" texture="entry_jamb_image" specular=".08"/>
+  <texture name="entry_lintel_image" type="2d" file="textures/entry_lintel.png"/>
+  <material name="entry_lintel" texture="entry_lintel_image" specular=".08"/>
+  <texture name="lit_panel_image" type="2d" file="textures/lit_panel.png"/>
+  <material name="lit_panel" texture="lit_panel_image" emission=".42" specular=".08"/>
+  <texture name="glass_1_image" type="2d" file="textures/window_1.png"/>
+  <material name="glass_1" texture="glass_1_image" emission=".16" specular=".08"/>
+  <texture name="glass_2_image" type="2d" file="textures/window_2.png"/>
+  <material name="glass_2" texture="glass_2_image" emission=".16" specular=".08"/>
+  <texture name="glass_3_image" type="2d" file="textures/window_3.png"/>
+  <material name="glass_3" texture="glass_3_image" emission=".16" specular=".08"/>
+  <texture name="glass_4_image" type="2d" file="textures/window_4.png"/>
+  <material name="glass_4" texture="glass_4_image" emission=".16" specular=".08"/>
+  <material name="plaster" rgba=".86 .85 .81 1" specular=".12"/>
+  <material name="plinth" rgba=".51 .50 .47 1" specular=".12"/>
+  <material name="ceiling_tile" rgba=".84 .83 .79 1" specular=".12"/>
+  <material name="ceiling_rail" rgba=".67 .67 .65 1" specular=".12"/>
+  <material name="window_frame" rgba=".44 .44 .40 1" specular=".12"/>
+  <material name="fixture_metal" rgba=".64 .65 .64 1" specular=".12"/>
+  <material name="door_paint" rgba=".78 .76 .71 1" specular=".12"/>
+  <material name="dark_trim" rgba=".105 .10 .09 1" specular=".12"/>
+  <material name="socket_ivory" rgba=".92 .89 .79 1" specular=".12"/>
+  <material name="socket_red" rgba=".32 .07 .055 1" specular=".12"/>
+  <material name="hall_glass" rgba=".35 .36 .32 1" specular=".12"/>
+  <material name="ac_trim" rgba=".76 .73 .65 1" specular=".12"/>
+  <material name="ac_grille" rgba=".50 .49 .44 1" specular=".12"/>
+  <material name="duct" rgba=".72 .72 .69 1" specular=".12"/>
+</mujocoinclude>
