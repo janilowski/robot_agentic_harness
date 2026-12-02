@@ -1,4 +1,3 @@
-import fcntl
 import json
 import subprocess
 import sys
@@ -15,7 +14,6 @@ class SupervisorTests(unittest.TestCase):
         world = SimpleNamespace(exchange=exchange, ticks=0, data=SimpleNamespace(time=1.0), close=Mock())
         worker = subprocess.Popen([sys.executable, "-u", "-c", "import json,sys,time\n" + code],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-        fcntl.fcntl(worker.stdin.fileno(), fcntl.F_SETPIPE_SZ, 4096)
         with patch("demo.World", return_value=world), patch("demo.start_agent", return_value=worker), \
                 patch("demo.WALL_TIMEOUT_S", timeout):
             result = run_trial("Test the instrument link.", 42, offline=True, headless=True)
@@ -37,11 +35,15 @@ time.sleep(1.5)
 
     def test_blocked_sensor_reply_cannot_outlast_deadline(self):
         started = time.monotonic()
+        exchange = Mock(return_value={"image": "A" * 64000})
         result = self.run_worker("""
 sys.stdin.readline()
-print(json.dumps({'channel':'stereo','argument':None}), flush=True)
+for _ in range(32):
+    print(json.dumps({'channel':'stereo','argument':None}), flush=True)
 time.sleep(1.5)
-""", Mock(return_value={"image": "A" * 64000}), timeout=0.2)
+""", exchange, timeout=0.2)
+        self.assertGreater(exchange.call_count, 0)
+        self.assertLess(exchange.call_count, 32)
         self.assertIn("wall-clock budget", result["error"])
         self.assertLess(time.monotonic() - started, 1.0)
 
