@@ -1,0 +1,206 @@
+<mujocoinclude>
+  <!-- Initial furniture positions in metres. The two visitor chairs can move. -->
+  <body name="projector_desks" pos="2.58 -.40 0" euler="0 0 -1.570796">
+    <body name="projector_computer_desk" pos="-.8 0 0">
+      <geom type="box" size=".8 .39 .014" pos="0 0 .748" material="lab_maple"/>
+      <attach model="lab_furniture" body="underframe" prefix="projector_computer_"/>
+      <frame pos="-.43 -.005 0" euler="0 0 1.570796">
+        <attach model="lab_furniture" body="drawer_pedestal" prefix="projector_"/>
+      </frame>
+      <geom name="projector_pc" type="box" size=".111 .21 .254" pos="-.36 -.053 1.016" material="lab_charcoal"/>
+      <geom type="sphere" size=".008" pos="-.36 -.264 1.247" rgba=".1 .29 .85 1" contype="0" conaffinity="0"/>
+      <frame pos=".17 .08 .762"><attach model="lab_furniture" body="monitor" prefix="projector_"/></frame>
+      <geom name="projector_keyboard" type="box" size=".22 .069 .01" pos=".10 -.241 .772" material="lab_charcoal"/>
+      <geom type="ellipsoid" size=".034 .053 .018" pos=".381 -.20 .78" material="lab_charcoal"/>
+      <geom name="yellow_duck" type="ellipsoid" size=".043 .062 .031" pos=".42 -.297 .794" rgba="1 .74 .03 1"/>
+      <geom type="sphere" size=".026" pos=".419 -.324 .832" rgba="1 .75 .03 1"/>
+      <geom type="ellipsoid" size=".026 .018 .012" pos=".419 -.345 .830" rgba="1 .39 .055 1"/>
+      <body name="flat_calibration_target" pos=".60 -.115 .772">
+        <geom type="box" size=".157 .131 .01" rgba=".93 .92 .87 1"/>
+        <frame pos="-.11 -.073 .011">
+          <replicate count="3" offset=".073 0 0">
+            <replicate count="3" offset="0 .073 0">
+              <geom type="box" size=".0182 .0182 .0005" material="lab_display" contype="0" conaffinity="0"/>
+              <geom type="box" size=".0182 .0182 .0005" pos=".0365 .0365 0" material="lab_display" contype="0" conaffinity="0"/>
+            </replicate>
+          </replicate>
+        </frame>
+      </body>
+    </body>
+    <body name="projector_equipment_desk" pos=".8 0 0">
+      <geom type="box" size=".8 .39 .014" pos="0 0 .748" material="lab_maple"/>
+      <attach model="lab_furniture" body="underframe" prefix="projector_equipment_"/>
+      <body name="checkerboard_case" pos="-.092 .078 .762">
+        <geom type="box" size=".347 .151 .223" pos="0 0 .223" rgba=".90 .89 .85 1"/>
+        <geom type="ellipsoid" size=".073 .016 .003" pos="0 .01 .447" material="lab_charcoal" contype="0" conaffinity="0"/>
+        <frame pos="-.178 -.153 .117">
+          <replicate count="2" offset=".236 0 0">
+            <geom type="box" size=".059 .001 .059" material="lab_charcoal" contype="0" conaffinity="0"/>
+            <geom type="box" size=".059 .001 .059" pos=".118 0 .118" material="lab_charcoal" contype="0" conaffinity="0"/>
+            <geom type="box" size=".059 .001 .059" pos="0 0 .236" material="lab_charcoal" contype="0" conaffinity="0"/>
+          </replicate>
+        </frame>
+      </body>
+      <body name="bench_arm" pos="-.60 -.255 .762">
+        <geom type="cylinder" size=".062 .041" pos="0 0 .041" material="lab_charcoal"/>
+        <geom type="capsule" size=".025" fromto="0 0 .08 -.012 0 .174" material="lab_charcoal"/>
+        <geom type="capsule" size=".018" fromto="-.012 0 .17 .182 0 .153" material="lab_charcoal"/>
+        <geom type="box" size=".029 .042 .018" pos=".187 0 .158" material="lab_charcoal"/>
+      </body>
+      <geom type="box" size=".128 .076 .031" pos=".525 -.10 .793" material="lab_charcoal"/>
+      <geom type="box" size=".062 .062 .052" pos=".608 -.229 .814" material="lab_steel"/>
+    </body>
+  </body>
+
+  <!-- Cupboards are on the two ends of the window wall, facing across the room. -->
+  <frame pos="2.70 -2.415 0" euler="0 0 -1.570796">
+    <attach model="lab_furniture" body="tall_cupboard" prefix="projector_"/>
+  </frame>
+  <frame pos="-2.70 -2.16 0" euler="0 0 1.570796">
+    <attach model="lab_furniture" body="tall_cupboard" prefix="window_"/>
+  </frame>
+  <body name="rack_narrow_cupboard" pos="-2.70 -1.48 0" euler="0 0 1.570796">
+    <geom type="box" size=".248 .277 1.405" pos="0 0 1.405" material="lab_maple"/>
+    <geom type="box" size=".244 .012 .952" pos="0 -.289 1.013" material="lab_laminate"/>
+    <geom type="box" size=".244 .012 .418" pos="0 -.289 2.389" material="lab_laminate"/>
+    <geom type="capsule" size=".009" fromto=".198 -.32 1.022 .198 -.32 1.148" material="lab_steel"/>
+    <geom type="capsule" size=".009" fromto=".198 -.32 2.045 .198 -.32 2.171" material="lab_steel"/>
+  </body>
+
+  <body name="window_desks" pos="-.12 -2.455 0" euler="0 0 3.141593">
+    <body name="window_laptop_desk" pos="-.80 0 0">
+      <geom type="box" size=".8 .39 .014" pos="0 0 .748" material="lab_maple"/>
+      <attach model="lab_furniture" body="underframe" prefix="window_laptop_"/>
+      <geom name="window_pc" type="box" size=".115 .23 .233" pos="-.483 .038 .995" material="lab_charcoal"/>
+      <frame pos=".17 .158 .762"><attach model="lab_furniture" body="monitor" prefix="window_left_"/></frame>
+      <geom type="box" size=".205 .065 .012" pos=".19 -.064 .774" material="lab_charcoal"/>
+      <geom type="ellipsoid" size=".033 .048 .017" pos=".45 -.066 .779" material="lab_charcoal"/>
+      <body name="silver_laptop" pos="-.45 -.296 .762">
+        <geom type="box" size=".173 .113 .007" pos="0 0 .007" material="lab_steel"/>
+        <geom type="box" size=".143 .052 .001" pos="0 .032 .015" material="lab_charcoal" contype="0" conaffinity="0"/>
+        <geom type="box" size=".173 .006 .107" pos="0 .115 .115" euler="-.12 0 0" material="lab_charcoal"/>
+      </body>
+      <geom type="box" size=".184 .195 .034" pos=".668 -.041 .796" rgba=".89 .89 .85 1"/>
+      <geom type="box" size=".166 .168 .019" pos=".654 -.022 .849" material="lab_charcoal"/>
+      <geom type="box" size=".149 .152 .013" pos=".655 -.033 .881" rgba=".89 .89 .85 1"/>
+    </body>
+    <body name="window_desktop_desk" pos=".80 0 0">
+      <geom type="box" size=".8 .39 .014" pos="0 0 .748" material="lab_maple"/>
+      <attach model="lab_furniture" body="underframe" prefix="window_desktop_"/>
+      <frame pos=".62 .015 0"><attach model="lab_furniture" body="drawer_pedestal" prefix="window_"/></frame>
+      <geom type="box" size=".105 .19 .208" pos=".27 -.044 .208" material="lab_charcoal"/>
+      <geom name="silver_monitor_stand" type="cylinder" size=".083 .012" pos="-.404 .144 .774" material="lab_charcoal"/>
+      <geom type="box" size=".021 .019 .077" pos="-.404 .15 .838" material="lab_charcoal"/>
+      <geom type="box" size=".174 .021 .141" pos="-.404 .147 1.004" material="lab_steel"/>
+      <geom type="box" size=".165 .001 .131" pos="-.404 .125 1.005" material="lab_display" contype="0" conaffinity="0"/>
+      <frame pos=".285 .059 .762"><attach model="lab_furniture" body="monitor" prefix="window_right_"/></frame>
+      <geom type="box" size=".197 .067 .011" pos=".27 -.219 .773" material="lab_charcoal"/>
+    </body>
+  </body>
+
+  <!-- Three working chairs face the windows; two spare chairs face into the room. -->
+  <frame pos=".71 -1.725 0" euler="0 0 3.11"><attach model="lab_furniture" body="office_chair" prefix="window_left_"/></frame>
+  <frame pos="-.39 -1.725 0" euler="0 0 3.03"><attach model="lab_furniture" body="office_chair" prefix="window_middle_"/></frame>
+  <frame pos="-1.12 -1.715 0" euler="0 0 -3.09"><attach model="lab_furniture" body="office_chair" prefix="window_right_"/></frame>
+  <frame pos="1.91 -2.065 0" euler="0 0 .28"><attach model="lab_furniture" body="office_chair" prefix="projector_spare_"/></frame>
+  <frame pos="-2.03 -1.835 0" euler="0 0 -.31"><attach model="lab_furniture" body="office_chair" prefix="rack_spare_"/></frame>
+
+  <body name="network_rack" pos="-2.455 1.65 0" euler="0 0 1.570796">
+    <geom type="box" size=".398 .493 1.022" pos="0 0 1.042" material="lab_navy"/>
+    <geom type="box" size=".373 .46 .019" pos="0 0 .019" material="lab_charcoal"/>
+    <geom name="network_glass" type="box" size=".31 .905 .002" pos="0 -.495 1.064" xyaxes="1 0 0 0 0 1" material="lab_rack_left" contype="0" conaffinity="0"/>
+    <geom type="box" size=".034 .008 .017" pos="-.356 -.501 1.334" material="lab_steel"/>
+  </body>
+  <body name="cable_rack" pos="-2.455 2.46 0" euler="0 0 1.570796">
+    <geom type="box" size=".398 .493 1.022" pos="0 0 1.042" material="lab_navy"/>
+    <geom type="box" size=".373 .46 .019" pos="0 0 .019" material="lab_charcoal"/>
+    <geom name="cable_glass" type="box" size=".31 .905 .002" pos="0 -.495 1.064" xyaxes="1 0 0 0 0 1" material="lab_rack_right" contype="0" conaffinity="0"/>
+    <geom type="box" size=".034 .008 .017" pos="-.356 -.501 1.334" material="lab_steel"/>
+  </body>
+
+  <body name="laptop_bench" pos="-2.58 -.40 0" euler="0 0 1.570796">
+    <geom type="box" size=".8 .39 .014" pos="0 0 .748" material="lab_maple"/>
+    <attach model="lab_furniture" body="underframe" prefix="rack_laptop_"/>
+    <body name="black_laptop" pos="-.074 -.236 .762">
+      <geom type="box" size=".161 .11 .01" pos="0 0 .01" material="lab_charcoal"/>
+      <geom type="box" size=".161 .007 .107" pos="0 .132 .118" euler="-.20 0 0" material="lab_display"/>
+    </body>
+    <geom type="box" size=".064 .042 .021" pos="-.361 -.165 .783" material="lab_charcoal"/>
+    <geom type="box" size=".076 .044 .021" pos=".632 -.173 .783" material="lab_charcoal"/>
+    <geom type="box" size=".077 .031 .015" pos="-.464 .073 .777" material="lab_charcoal"/>
+    <geom type="ellipsoid" size=".031 .044 .019" pos=".660 .258 .781" material="lab_charcoal"/>
+    <!-- Loose wiring crosses the bench and drops toward the boxed equipment. -->
+    <geom type="capsule" size=".004" fromto="-.38 -.14 .77 -.618 -.038 .77" material="lab_charcoal" contype="0" conaffinity="0"/>
+    <geom type="capsule" size=".004" fromto="-.618 -.038 .77 -.74 -.19 .77" material="lab_charcoal" contype="0" conaffinity="0"/>
+    <geom type="capsule" size=".004" fromto="-.74 -.19 .77 -.642 -.322 .77" material="lab_charcoal" contype="0" conaffinity="0"/>
+    <geom type="capsule" size=".004" fromto="-.642 -.322 .77 -.421 -.298 .77" material="lab_charcoal" contype="0" conaffinity="0"/>
+    <geom type="capsule" size=".004" fromto="-.421 -.298 .77 -.372 -.165 .77" material="lab_charcoal" contype="0" conaffinity="0"/>
+    <geom type="capsule" size=".004" fromto=".66 -.17 .775 .797 -.245 .765" rgba=".11 .35 .32 1" contype="0" conaffinity="0"/>
+    <geom type="capsule" size=".004" fromto=".797 -.245 .765 .835 -.30 .447" rgba=".11 .35 .32 1" contype="0" conaffinity="0"/>
+    <geom type="capsule" size=".004" fromto=".835 -.30 .447 .958 -.49 .17" rgba=".11 .35 .32 1" contype="0" conaffinity="0"/>
+  </body>
+
+  <body name="shipping_carton" pos="-2.57 .705 0">
+    <geom type="box" size=".303 .277 .212" pos="0 0 .212" material="lab_cardboard"/>
+    <geom type="box" size=".031 .278 .001" pos="0 0 .426" rgba=".60 .42 .19 1" contype="0" conaffinity="0"/>
+  </body>
+  <body name="robot_carton" pos="-1.72 .397 0" euler="0 0 -.03">
+    <geom type="box" size=".399 .257 .176" pos="0 0 .176" material="lab_cardboard"/>
+    <geom type="box" size=".397 .113 .005" pos="0 .323 .179" euler="-1.13 0 0" material="lab_cardboard"/>
+    <geom type="box" size=".031 .256 .001" pos="-.242 0 .354" rgba=".62 .46 .24 1" contype="0" conaffinity="0"/>
+    <geom type="box" size=".084 .085 .025" pos=".243 -.01 .382" rgba=".91 .89 .81 1"/>
+    <!-- The folded unit visible in 0453 and 0457 is stored on the carton. -->
+    <body name="stored_robot" pos=".011 0 .393">
+      <geom type="ellipsoid" size=".247 .089 .079" pos="0 0 .095" material="lab_steel"/>
+      <geom type="box" size=".157 .064 .020" pos=".009 0 .158" material="lab_charcoal"/>
+      <geom type="box" size=".043 .063 .053" pos=".236 0 .081" material="lab_steel"/>
+      <geom type="box" size=".024 .106 .025" pos=".255 0 .137" material="lab_charcoal"/>
+      <geom type="cylinder" size=".057 .036" pos=".069 0 .211" material="lab_charcoal"/>
+      <geom type="cylinder" size=".059 .006" pos=".069 0 .253" material="lab_steel"/>
+      <frame pos="-.141 -.110 0">
+        <replicate count="2" offset=".287 0 0">
+          <replicate count="2" offset="0 .220 0">
+            <geom type="ellipsoid" size=".056 .036 .059" pos="0 0 .092" material="lab_steel"/>
+            <geom type="capsule" size=".019" fromto=".006 0 .091 -.061 0 .012" material="lab_steel"/>
+            <geom type="capsule" size=".013" fromto="-.061 0 .012 .048 0 .009" material="lab_charcoal"/>
+          </replicate>
+        </replicate>
+      </frame>
+    </body>
+  </body>
+  <frame pos="-1.73 -.75 0" euler="0 0 .24"><attach model="lab_furniture" body="visitor_chair" prefix="laptop_"/></frame>
+  <frame pos="-1.58 1.52 0" euler="0 0 -1.30"><attach model="lab_furniture" body="visitor_chair" prefix="network_"/></frame>
+
+  <!-- Three double-door base units sit below the whiteboard. -->
+  <body name="whiteboard_cupboards" pos="-.055 2.62 0">
+    <frame pos="-.805 0 0">
+      <replicate count="3" offset=".805 0 0">
+        <body name="base_cupboard">
+          <geom type="box" size=".399 .205 .046" pos="0 .013 .046" material="lab_laminate"/>
+          <geom type="box" size=".401 .223 .324" pos="0 .004 .405" material="lab_laminate"/>
+          <geom type="box" size=".401 .240 .015" pos="0 0 .744" material="lab_maple"/>
+          <frame pos="-.20 0 0">
+            <replicate count="2" offset=".400 0 0">
+              <geom type="box" size=".197 .013 .319" pos="0 -.228 .407" material="lab_laminate"/>
+            </replicate>
+          </frame>
+          <frame pos="-.027 0 0">
+            <replicate count="2" offset=".054 0 0">
+              <geom type="capsule" size=".008" fromto="0 -.261 .501 0 -.261 .649" material="lab_steel"/>
+            </replicate>
+          </frame>
+        </body>
+      </replicate>
+    </frame>
+    <geom name="board_eraser_cloth" type="box" size=".079 .056 .006" pos="-1.092 -.009 .765" euler="0 0 .22" rgba=".73 .24 .31 1"/>
+    <geom name="instrument_case" type="box" size=".144 .098 .046" pos=".518 -.04 .805" material="lab_charcoal"/>
+    <geom type="box" size=".143 .099 .011" pos=".518 -.04 .851" rgba=".079 .083 .091 1"/>
+  </body>
+  <body name="pedal_bin" pos="1.307 2.615 0">
+    <geom type="cylinder" size=".135 .226" pos="0 0 .226" material="lab_steel"/>
+    <geom type="cylinder" size=".136 .011" pos="0 0 .455" material="lab_charcoal"/>
+    <geom type="ellipsoid" size=".138 .138 .018" pos="0 0 .47" material="lab_steel"/>
+    <geom type="box" size=".047 .033 .012" pos="0 -.13 .044" material="lab_charcoal"/>
+  </body>
+  <frame pos="-1.592 2.405 0" euler="0 0 3.02"><attach model="lab_furniture" body="office_chair" prefix="whiteboard_"/></frame>
+</mujocoinclude>

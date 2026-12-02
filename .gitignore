@@ -1,3 +1,6 @@
 .venv/
 __pycache__/
 .env
+
+# Private reference photos for the university scene.
+/room/

@@ -3,6 +3,7 @@
 import math
 import unittest
 
+import mujoco as mj
 import numpy as np
 
 from locomotion import LEGS, PERIOD, Locomotion
@@ -10,6 +11,40 @@ from world import World
 
 
 class PhysicsTests(unittest.TestCase):
+    def test_university_visitor_chair_moves_independently(self):
+        world = World(42, "university")
+        self.addCleanup(world.close)
+        floor = world.data.geom("lab_floor").xpos.copy()
+        chair = world.model.body("laptop_visitor_chair").id
+        start = world.data.body(chair).xpos.copy()
+
+        # A horizontal push should slide the chair while its feet stay on the floor.
+        world.data.xfrc_applied[chair, 0] = 70
+        mj.mj_step(world.model, world.data, nstep=150)
+        displacement = world.data.body(chair).xpos - start
+        self.assertGreater(displacement[0], 0.1)
+        self.assertLess(abs(displacement[2]), 0.05)
+        np.testing.assert_array_equal(world.data.geom("lab_floor").xpos, floor)
+
+    def test_university_spawn_has_room_to_walk(self):
+        world = World(42, "university")
+        self.addCleanup(world.close)
+        policy = Locomotion()
+
+        # Settle the robot before measuring its forward travel from the spawn point.
+        for velocity in (0.0, 0.5):
+            start = world.data.qpos[:2].copy()
+            heading = world.data.body("base").xmat.reshape(3, 3)[:2, 0].copy()
+            for _ in range(round(1 / PERIOD)):
+                angles = policy.targets(world.exchange("proprio", None), (velocity, 0, 0))
+                world.exchange("step", angles)
+                self.assertGreater(world.data.body("base").xmat[8], 0.7)
+
+        self.assertGreater((world.data.qpos[:2] - start) @ heading, 0.20)
+        scan = world.exchange("lidar", None)["ranges_m"]
+        horizontal = scan[len(scan) // 2]
+        self.assertGreater(sum(distance is not None for distance in horizontal), len(horizontal) // 2)
+
     def test_sensor_driven_walk_turn_and_stop(self):
         world = World(31)
         self.addCleanup(world.close)

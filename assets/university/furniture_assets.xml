@@ -1,0 +1,9 @@
+<mujocoinclude>
+  <model name="lab_furniture" file="furniture.xml"/>
+  <material name="lab_charcoal" rgba=".068 .072 .078 1" specular=".22"/>
+  <material name="lab_display" rgba=".017 .020 .024 1" specular=".45"/>
+  <material name="lab_laminate" rgba=".67 .65 .61 1" specular=".18"/>
+  <material name="lab_steel" rgba=".51 .51 .50 1" specular=".48"/>
+  <material name="lab_navy" rgba=".075 .09 .16 1" specular=".32"/>
+  <material name="lab_cardboard" rgba=".62 .43 .24 1" specular=".04"/>
+</mujocoinclude>

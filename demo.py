@@ -1,4 +1,4 @@
-"""Operate a sensor-only Go2 agent in an isolated randomized world."""
+"""Operate a sensor-only Go2 agent in an isolated simulated room."""
 
 import argparse
 import json
@@ -17,7 +17,7 @@ os.environ.update(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", LP_NUM_THREADS=
                   EGL_PLATFORM="surfaceless", ORT_DISABLE_TELEMETRY="1")
 from evaluation import TRIALS, score
 from isolation import start_agent
-from world import PERIOD, World
+from world import ARENA, PERIOD, SCENES, World
 
 MAX_MESSAGES = 9000
 WALL_TIMEOUT_S = 480
@@ -54,13 +54,15 @@ def viewer_callback(stack, world):
     return sync
 
 
-def run_trial(mission, seed, offline, headless, trial=None):
+def run_trial(mission, seed, offline, headless, trial=None, scene=ARENA):
     world = None
     finish = {"claim": None, "actions": [], "usage": {}, "error": "Agent exited without a report."}
     deadline = time.monotonic() + WALL_TIMEOUT_S
     try:
         with ExitStack() as stack:
-            world = World(seed)
+            if trial and scene != ARENA:
+                raise ValueError("The scored benchmarks require --scene arena.")
+            world = World(seed, scene)
             stack.callback(world.close)
             worker = start_agent(offline)
 
@@ -145,7 +147,7 @@ def run_trial(mission, seed, offline, headless, trial=None):
         # Only the supervisor sees failures from constructing or operating the world.
         finish["error"] = f"{type(exc).__name__}: {exc}"
 
-    report = {"seed": seed, "mode": "offline" if offline else os.getenv("OPENAI_MODEL", "gpt-6.2-sol"),
+    report = {"scene": scene, "seed": seed, "mode": "offline" if offline else os.getenv("OPENAI_MODEL", "gpt-6.2-sol"),
               "mission": mission, "sim_seconds": round(world.data.time, 3) if world is not None else 0.0, **finish}
     if trial:
         report["evaluation"] = {"success": False}
@@ -164,6 +166,7 @@ def main():
     source = parser.add_mutually_exclusive_group()
     source.add_argument("mission", nargs="?", help="free-form natural-language mission")
     source.add_argument("--trial", choices=TRIALS, help="independently scored benchmark")
+    parser.add_argument("--scene", choices=SCENES, default=ARENA, help="simulation room (default: arena)")
     parser.add_argument("--seed", type=int, help="replay a private layout and sensor noise")
     parser.add_argument("--offline", action="store_true", help="run a reactive no-key sensor check")
     parser.add_argument("--headless", action="store_true")
@@ -178,13 +181,15 @@ def main():
     if args.mission is not None and (not args.mission.strip() or len(args.mission) > 2000):
         parser.error("Use a nonempty mission of at most 2,000 characters.")
     trial = args.trial
-    if not args.offline and args.mission is None and trial is None:
+    if not args.offline and args.scene == ARENA and args.mission is None and trial is None:
         trial = "approach"
-    mission = TRIALS[trial] if trial else args.mission or "Offline reactive instrument check."
+    mission = TRIALS[trial] if trial else args.mission
+    if mission is None:
+        mission = "Offline reactive instrument check." if args.offline else "Explore the room and describe what you see."
     seed = args.seed
     if seed is None:
         seed = 42 if args.offline else secrets.randbits(63)
-    result = run_trial(mission, seed, args.offline, args.headless, trial)
+    result = run_trial(mission, seed, args.offline, args.headless, trial, args.scene)
     if args.report:
         args.report.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
     print(json.dumps({k: v for k, v in result.items() if k != "actions"}, indent=2))

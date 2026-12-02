@@ -1,0 +1,37 @@
+<mujoco model="University robotics lab">
+  <include file="assets/go2/go2.xml"/>
+  <compiler meshdir="assets/go2/visual" usethread="false"/>
+  <statistic center="0 0 1.15" extent="4.3"/>
+  <visual>
+    <global offwidth="1200" offheight="900"/>
+    <headlight ambient=".60 .60 .61" diffuse=".27 .27 .27" specular=".03 .03 .03"/>
+  </visual>
+
+  <default>
+    <default class="lab_detail">
+      <!-- Thin finishes share the collision surface of their supporting solid. -->
+      <geom type="box" contype="0" conaffinity="0" group="1"/>
+    </default>
+  </default>
+  <asset>
+    <include file="assets/university/materials.xml"/>
+    <include file="assets/university/furniture_assets.xml"/>
+  </asset>
+  <worldbody>
+    <light pos="0 0 .45" dir="0 0 1" directional="true" diffuse=".14 .14 .14" specular="0 0 0" castshadow="false"/>
+    <light pos="-1.6 1.35 2.85" dir="0 0 -1" directional="true" diffuse=".14 .14 .13"
+           specular=".04 .04 .04" castshadow="false"/>
+    <light pos="1.5 -1.35 2.85" dir="-.25 .18 -1" directional="true" diffuse=".11 .11 .11"
+           specular=".05 .05 .05" castshadow="false"/>
+    <light pos="0 0 2.66" cutoff="74" exponent="0" attenuation=".85 .03 .04" diffuse=".22 .21 .20"
+           specular=".09 .09 .09" castshadow="true"/>
+    <include file="assets/university/shell.xml"/>
+    <include file="assets/university/props.xml"/>
+
+    <!-- Matching inward views for comparing the model with IMG_0453 through IMG_0456. -->
+    <camera name="racks_view" pos="1.64 .02 1.44" xyaxes="0 1 0 0 0 1" fovy="53"/>
+    <camera name="board_view" pos=".01 -1.67 1.46" xyaxes="1 0 0 0 .062 .998" fovy="53"/>
+    <camera name="screen_view" pos="-1.73 .01 1.41" xyaxes="0 -1 0 .018 0 1" fovy="53"/>
+    <camera name="windows_view" pos=".10 2.02 1.43" xyaxes="-1 0 0 0 -.024 1" fovy="53"/>
+  </worldbody>
+</mujoco>
