@@ -1,0 +1,35 @@
+(version 1)
+(deny default)
+(import "system.sb")
+;; Exclude the writable data volume and other processes' arguments from the OS defaults.
+(deny file-read* file-map-executable (subpath "/System/Volumes/Data"))
+(deny sysctl-read (sysctl-name-prefix "kern.proc"))
+
+;; Only the public worker and its private scratch directory come from the mission.
+(allow process-exec* (literal (param "PYTHON")))
+(allow file-read* file-map-executable
+    (subpath (param "BASE"))
+    (subpath (param "VENV")))
+(allow file-read*
+    (subpath (param "WORKER"))
+    (literal (param "CAFILE")))
+;; uv can point the virtualenv through a version alias beside the base interpreter.
+(allow file-read* (require-all (vnode-type SYMLINK) (subpath (param "BASE_PARENT"))))
+(allow file-read-metadata
+    (path-ancestors (param "WORKER"))
+    (path-ancestors (param "VENV"))
+    (path-ancestors (param "BASE")))
+(allow file-read* file-write* (subpath (param "SCRATCH")))
+
+;; The host and worker use one virtual environment. Hide the simulator bindings.
+(deny file-read* file-map-executable
+    (subpath (param "MUJOCO"))
+    (subpath (param "BASE_PACKAGES")))
+
+;; Live missions need DNS and outbound HTTPS. The simulator uses inherited pipes.
+(if (string=? (param "NETWORK") "live")
+    (begin
+        (system-network)
+        (allow network-outbound (remote tcp "*:443"))
+        (allow network-outbound (literal "/private/var/run/mDNSResponder"))
+        (allow mach-lookup (global-name "com.apple.SystemConfiguration.DNSConfiguration"))))
