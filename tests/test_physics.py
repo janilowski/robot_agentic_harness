@@ -3,14 +3,47 @@
 import math
 import unittest
 
+import cv2
 import mujoco as mj
 import numpy as np
 
+from evaluation import score
 from locomotion import LEGS, PERIOD, Locomotion
+from skills import Skills
 from world import World
 
 
 class PhysicsTests(unittest.TestCase):
+    def test_reference_patrol_inspects_both_stations_and_returns(self):
+        world = World(1, scene="university", trial="patrol")
+        self.addCleanup(world.close)
+        robot = Skills(world.exchange)
+
+        # Approach the upright checkerboard, then cross the aisle to the stored robot.
+        robot.turn(-23)
+        robot.walk(speed_m_s=0.55, seconds=1.7)
+        robot.observe()
+        robot.turn(-120)
+        robot.turn(-60)
+        robot.walk(speed_m_s=0.55, seconds=3.35)
+        robot.observe()
+
+        robot.turn(-120)
+        robot.turn(-55)
+        robot.walk(speed_m_s=0.55, seconds=1.4)
+        robot.complete_mission(True, "Inspected both stations and returned.")
+        result = score("patrol", world.objects, world.trace, robot.claim, views=world.camera_views)
+        self.assertTrue(result["success"], result)
+
+    def test_recall_target_is_visible_in_first_camera_frame(self):
+        world = World(3, trial="recall")
+        self.addCleanup(world.close)
+        frame = Skills(world.exchange).observe()
+        image = cv2.imdecode(np.frombuffer(frame["image_jpeg"], np.uint8), cv2.IMREAD_COLOR)
+        blue, green, red = image[image.shape[0] // 2, image.shape[1] // 2].tolist()
+        # Seed 3 has a blue target. The floor also has a slight blue tint.
+        self.assertGreater(blue, 2 * max(green, red))
+
     def test_university_visitor_chair_moves_independently(self):
         world = World(42, "university")
         self.addCleanup(world.close)

@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import sys
@@ -26,7 +27,7 @@ class MissionTests(unittest.TestCase):
         with patch("sys.argv", ["demo.py", "--offline", "--headless"]), \
                 patch("demo.run_trial", return_value={"error": None}) as run, patch("builtins.print"):
             main()
-        run.assert_called_once_with("Offline reactive instrument check.", 42, True, True, None, "arena")
+        run.assert_called_once_with("Offline reactive instrument check.", 42, True, True, None, "arena", frames_dir=None)
 
     def test_invalid_report_path_stops_before_mission(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -44,7 +45,7 @@ class MissionTests(unittest.TestCase):
             path.parent.mkdir()
             path.write_text("previous report")
 
-            def finish(*args):
+            def finish(*args, **kwargs):
                 self.assertEqual(path.read_text(), "previous report")
                 path.parent.rename(Path(tmp) / "moved")
                 return result
@@ -61,7 +62,8 @@ class MissionTests(unittest.TestCase):
         with patch("sys.argv", ["demo.py", "--scene", "university", "--seed", "31"]), \
                 patch("demo.run_trial", return_value={"error": None}) as run, patch("builtins.print"):
             main()
-        run.assert_called_once_with("Explore the room and describe what you see.", 31, False, False, None, "university")
+        run.assert_called_once_with("Explore the room and describe what you see.", 31, False, False, None, "university",
+                                    frames_dir=None)
 
     def test_university_cannot_score_arena_targets(self):
         with patch("demo.start_agent") as start:
@@ -71,10 +73,27 @@ class MissionTests(unittest.TestCase):
         self.assertFalse(report["evaluation"]["success"])
         start.assert_not_called()
 
+    @patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"})
+    def test_lab_trial_selects_university_and_rejects_an_explicit_arena(self):
+        with patch("sys.argv", ["demo.py", "--trial", "patrol", "--headless"]), \
+                patch("demo.run_trial", return_value={"error": None}) as run, patch("builtins.print"):
+            main()
+        self.assertEqual(run.call_args.args[-2:], ("patrol", "university"))
+        with patch("demo.start_agent") as start:
+            report = run_trial("Inspect.", 1, offline=False, headless=True, trial="inspection", scene="arena")
+        self.assertIn("--scene university", report["error"])
+        start.assert_not_called()
+
     @patch.dict(os.environ, {"OPENAI_API_KEY": ""})
     def test_isolated_offline_worker_uses_only_instruments(self):
-        report = run_trial("Explore the room.", 42, offline=True, headless=True)
-        self.assertIsNone(report["error"])
+        with tempfile.TemporaryDirectory() as tmp:
+            report = run_trial("Explore the room.", 42, offline=True, headless=True, frames_dir=Path(tmp))
+            self.assertIsNone(report["error"])
+            frames = sorted(Path(report["frames_dir"]).glob("*.jpg"))
+            observations = [a["result"] for a in report["actions"] if a["tool"] == "observe"]
+            for index, (frame, reading) in enumerate(zip(frames, observations, strict=True), start=1):
+                self.assertEqual(frame.name, f"{index:03d}-{reading['camera_time_s']:.3f}s.jpg")
+                self.assertEqual(hashlib.sha256(frame.read_bytes()).hexdigest(), reading["image_sha256"])
         self.assertFalse(report["claim"]["success"])
         self.assertEqual(report["usage"], {})
         actions = report["actions"]

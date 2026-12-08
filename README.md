@@ -13,9 +13,26 @@ uv run --locked --env-file .env demo.py "Explore the room and describe what you 
 OPENAI_MODEL=gpt-6-luna uv run --locked --env-file .env demo.py --headless --trial survey --report trial.json
 ```
 
-Set `OPENAI_API_KEY` in your shell or in the ignored `.env` file. The default model is `gpt-6.2-sol`. Use `--offline` for a deterministic, sensor-reactive instrument check without a language model (default seed 42). Add `--headless` to skip the spectator window. A saved report records the seed, actions, sensor summaries, model usage and independent score where available. Pass its integer `--seed` to replay the layout. Live model decisions can vary.
+Set `OPENAI_API_KEY` in your shell or in the ignored `.env` file. The default model is `gpt-6-luna`. Set `OPENAI_MODEL` in the same file or your shell to override it. Use `--offline` for a deterministic, sensor-reactive instrument check without a language model (default seed 42). Add `--headless` to skip the spectator window. A saved report records the seed, actions, sensor readings, camera JPEG hashes, model-written notes, token usage and independent score where available. Pass its integer `--seed` to replay the layout. Live model decisions can vary.
 
 The paired live pilot used four held-out rooms. Both models gave the correct cylinder count in both survey rooms. Only one of the four approaches ended within the requested metre. [Pilot results and action records](experiments/README.md)
+
+### Visual recall
+
+In `--trial recall`, the robot starts facing the nearest colored object. It looks once, completes at least seven actions without the camera, then reports the object's color. The report records color accuracy (`answer_correct`), adherence to the task (`protocol_ok`) and the model's own claim (`claimed_success`).
+
+With the original six-action history, GPT-6 Luna identified all three colors. It passed two trials and finished one action early on the third. [Reports and action logs](experiments/recall-luna.jsonl)
+
+Repeat the three trials using `OPENAI_API_KEY` from `.env`.
+
+```bash
+(
+  export OPENAI_MODEL=gpt-6-luna
+  for seed in 1 2 3; do
+    uv run --locked --env-file .env demo.py --headless --trial recall --seed "$seed" --report "recall-luna-$seed.json" || exit 1
+  done
+)
+```
 
 ## University robotics lab
 
@@ -23,10 +40,26 @@ The paired live pilot used four held-out rooms. Both models gave the correct cyl
 
 ```bash
 uv run --locked demo.py --scene university --offline
-uv run --locked --env-file .env demo.py --scene university "Find the checkerboard and describe what is beside it."
+uv run --locked --env-file .env demo.py --scene university --frames-dir frames "Find the checkerboard and describe what is beside it."
 ```
 
-The Go2 starts in the central aisle facing the projection screen. The two visitor chairs can slide or tip under contact. Desk frames, casters, cabinets, racks and cartons provide fixed collision surfaces. The seed controls instrument noise. The scored approach and survey missions use the default arena.
+Open the `frames_dir` printed at the end of the run to view the robot's forward camera JPEGs. Each observation gets a filename with its sequence number and simulation timestamp. Frame capture is opt-in. The `--report` JSON stores image hashes.
+
+The Go2 starts in the central aisle facing the projection screen. The two visitor chairs can slide or tip under contact. Desk frames, casters, cabinets, racks and cartons provide fixed collision surfaces. The seed controls instrument noise.
+
+| Lab trial | What the independent scorer checks |
+| --- | --- |
+| `inspection` | One close image showing the folded quadruped and its support, plus the correct support in the report. |
+| `patrol` | Photograph the upright checkerboard case, then the quadruped, then return to the start. |
+| `clearance` | Advance at least 0.50 m within 10° of the first scan heading. Report both forward LiDAR readings and their decrease of at least 0.30 m. |
+| `parallax` | Photograph the same checkerboard case from two positions at least 0.75 m apart with at least 20° of horizontal parallax around the case. |
+
+Each trial runs through `--trial` and selects the lab automatically. [Luna results by task (Polish)](experiments/wyniki-luny.md) · [Live Luna runs and reference routes](experiments/sensor-missions.md) · [Earlier camera and context comparison](experiments/university.md)
+
+```bash
+OPENAI_MODEL=gpt-6-luna uv run --locked --env-file .env demo.py --headless --trial inspection --seed 1 --report inspection-1.json
+OPENAI_MODEL=gpt-6-luna uv run --locked --env-file .env demo.py --headless --trial patrol --seed 1 --report patrol-1.json
+```
 
 Open the **GLB** in Blender or another glTF viewer to inspect the room separately from the active robot. Hide `suspended_ceiling` to look down into it. The shell and furniture have separate nodes, and each desk, chair and rack can be selected individually. [Room model (.glb)](assets/university/university-lab.glb) · [Four simulated interior views](assets/university/interior-views.jpg)
 
@@ -40,7 +73,7 @@ The host runs the physics, instruments and viewer. On Linux, Bubblewrap gives th
 
 The pipe accepts instrument reads and twelve bounded joint position targets. A simulated motor servo reads noisy encoders and applies torque at 500 Hz. The existing ONNX policy runs at 50 Hz inside the isolated process. Its previous inputs from MuJoCo’s exact angular velocity and rotation matrix are replaced by noisy gyroscope readings and a gravity direction estimated from accelerometer and gyro measurements. Relative yaw integrates the gyroscope and can drift. Walking tools report commanded duration, loads, and clearance failures. They have no global XY estimate or map.
 
-The LLM receives the forward left RGB image when it calls `observe`, a stereo depth summary, and body-relative range sectors when it calls `scan`. `walk` and `turn` accept relative motion requests. The harness keeps the most recent six action records and model-written notes. It forwards tool failures for replanning. `complete_mission` records the agent’s own claim. Only after the process exits does an independent scorer compare that claim with the private world and pose trace.
+The LLM receives the forward left RGB image when it calls `observe`, a stereo depth summary, and body-relative range sectors when it calls `scan`. `walk` and `turn` accept relative motion requests. Each decision receives the mission, remaining budget, all previous actions with their outcomes and model-written notes, and the latest successful scan and stereo readings with timestamps and gyro headings. The planner must use the relevant onboard sensor for each measured quantity and cite its timestamp, sector or cell, value and unit where applicable. RGB is used for visual identification. An unsupported distance stays unverified. Only the immediately preceding tool exchange can include a JPEG. `complete_mission` records the agent’s own claim. Only after the process exits does an independent scorer compare that claim with the private world and pose trace.
 
 ## Simulated instruments
 
@@ -48,8 +81,8 @@ Mount coordinates are metres from the Go2 base origin (forward, left, up). These
 
 | Instrument | Simulated measurement |
 | --- | --- |
-| ZED stereo | Front mount at x=0.255, z=0.105, left/right y=±0.06, pitched 7° down. Two rectified 256×144 RGB images at 5 Hz, 70° vertical FOV, 120 mm baseline and independent pixel noise. |
-| Stereo depth | OpenCV StereoSGBM on the two grayscale frames, left/right consistency and texture checks, accepted range 0.30–6 m. Image thirds report median optical-axis depth and the packet reports valid coverage. Blank surfaces frequently give missing depth. |
+| ZED stereo | Front mount at x=0.255, z=0.105, left/right y=±0.06, pitched 7° down. Two rectified 512×288 RGB images (JPEG quality 88) at 5 Hz, 70° vertical FOV, 120 mm baseline and independent pixel noise. |
+| Stereo depth | OpenCV StereoSGBM on the two grayscale frames reduced to 256×144, left/right consistency and texture checks, accepted range 0.30–6 m. Image thirds report median optical-axis depth and the packet reports valid coverage. Blank surfaces frequently give missing depth. |
 | Ouster-style LiDAR | Top mount at z=0.18. A 360° snapshot every 0.1 s, seven elevation rings over ±22.5°, 72 azimuths, range 0.35–12 m, 1.5 cm Gaussian range noise and 1% dropout. Only beam distances leave the transducer. |
 | IMU | Menagerie’s body-mounted IMU site. Specific force and angular rate sampled for the 50 Hz policy with seeded bias, white noise and clipping. No global heading sensor. |
 | Encoders and feet | Position and velocity per joint for the 500 Hz servo and 50 Hz policy. Four touch pads report noisy normal load (0–300 N) at the feet. |
@@ -58,7 +91,7 @@ The virtual optics use fixed pinholes. The LiDAR omits spinning-scan distortion,
 
 ## Bounds and validation
 
-Each episode allows 75 simulated seconds, a 480-second worker communication deadline, 16 model decisions, 384 output tokens per decision and eight low-detail images. Up to 16 SDK counting requests enforce a cumulative limit of 48,000 input tokens before generation. SDK retries are disabled. Each instrument retains only its latest bounded sample. The native viewer shows each motion as it happens. Physics pauses while the model deliberates.
+Each episode allows 75 simulated seconds, a 480-second worker communication deadline, 16 model decisions, 384 output tokens per decision and eight camera images sent with high detail. Up to 16 SDK counting requests enforce a cumulative limit of 48,000 input tokens before generation. SDK retries are disabled. Each instrument retains only its latest bounded sample. The native viewer shows each motion as it happens. Physics pauses while the model deliberates.
 
 On macOS, run `uv run --locked python -m unittest discover -s tests -v`. On Fedora, select software EGL before starting the tests:
 

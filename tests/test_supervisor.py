@@ -12,7 +12,7 @@ from demo import run_trial
 class SupervisorTests(unittest.TestCase):
     def run_worker(self, code, exchange, timeout=1.5, trial=None):
         world = SimpleNamespace(exchange=exchange, ticks=0, data=SimpleNamespace(time=1.0), close=Mock(),
-                                objects=[], trace=[[1.0, 0, 0, 0, 1]])
+                                objects=[], trace=[[1.0, 0, 0, 0, 1]], camera_views=[])
         worker = subprocess.Popen([sys.executable, "-u", "-c", "import json,sys,time\n" + code],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         with patch("demo.World", return_value=world), patch("demo.start_agent", return_value=worker), \

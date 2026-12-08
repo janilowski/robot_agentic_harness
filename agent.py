@@ -1,5 +1,6 @@
 """Unprivileged worker. Standard input/output carry the instrument protocol only."""
 
+import hashlib
 import json
 import sys
 
@@ -27,11 +28,20 @@ def main():
         robot = Skills(exchange)
         tools = {name: getattr(robot, name) for name in SKILLS}
 
+        def record(name, args, result, note=None):
+            reading = {k: v for k, v in result.items() if k != "image_jpeg"}
+            if "image_jpeg" in result:
+                reading["image_sha256"] = hashlib.sha256(result["image_jpeg"]).hexdigest()
+            action = {"tool": name, "args": args, "result": reading}
+            if note is not None:
+                action["note"] = note
+            actions.append(action)
+            print(f"{name} {json.dumps(args)} | {reading.get('error', reading.get('status', 'ok'))}", file=sys.stderr, flush=True)
+
         def dispatch(name, args):
             result = tools[name](**args)
-            reading = {k: v for k, v in result.items() if k != "image_jpeg"}
-            actions.append({"tool": name, "args": args, "result": reading})
-            print(f"{name} {json.dumps(args)} | {reading.get('error', reading.get('status', 'ok'))}", file=sys.stderr, flush=True)
+            if boot["offline"]:
+                record(name, args, result)
             return result
 
         if boot["offline"]:
@@ -46,7 +56,7 @@ def main():
                     dispatch("turn", {"degrees": side * 65})
             dispatch("complete_mission", {"success": False, "summary": "Offline sensor check; no language model."})
         else:
-            run_mission(boot["mission"], dispatch, usage=usage)
+            run_mission(boot["mission"], dispatch, usage=usage, record=record)
     except (RuntimeError, ValueError) as exc:
         error = str(exc)
     except Exception as exc:

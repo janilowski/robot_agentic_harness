@@ -8,12 +8,16 @@ import mujoco as mj
 import numpy as np
 
 LEGS = ("FL", "FR", "RL", "RR")
-WIDTH, HEIGHT = 256, 144
+WIDTH, HEIGHT = 512, 288
+JPEG_QUALITY = 88
+DEPTH_WIDTH, DEPTH_HEIGHT = 256, 144
 BASELINE_M, VERTICAL_FOV = 0.12, 70.0
 FOCAL_PX = HEIGHT / (2 * np.tan(np.deg2rad(VERTICAL_FOV / 2)))
+DEPTH_FOCAL_PX = FOCAL_PX * DEPTH_HEIGHT / HEIGHT
 STEREO_HZ, LIDAR_HZ = 5, 10
 STEREO_RANGE_M = (0.30, 6.0)
 LIDAR_RANGE_M = (0.35, 12.0)
+_LIDAR_GEOM_GROUPS = np.array([1, 1, 1, 0, 1, 1], np.uint8)
 ELEVATION_DEG = np.linspace(-22.5, 22.5, 7)
 AZIMUTH_STEP_DEG = 5
 MAX_SENSOR_STREAMS = 8
@@ -43,7 +47,7 @@ def configure_rig(spec):
 
 
 class Rig:
-    def __init__(self, model, data, seed=0):
+    def __init__(self, model, data, seed=0, *, tracked_bodies=()):
         self._model, self._data = model, data
         # Separate generators keep camera queries independent of motor feedback.
         self._enc_rng, self._imu_rng, self._lidar_rng, self._rgb_rng = (
@@ -59,6 +63,8 @@ class Rig:
         az, el = np.meshgrid(np.deg2rad(np.arange(0, 360, AZIMUTH_STEP_DEG)), np.deg2rad(ELEVATION_DEG))
         self._rays = np.column_stack(((np.cos(el)*np.cos(az)).ravel(), (np.cos(el)*np.sin(az)).ravel(), np.sin(el).ravel()))
         self._renderer = None
+        self._tracked_bodies = {name: model.body(name).id for name in tracked_bodies}
+        self.frame_evidence = {}
         self._options = mj.MjvOption()
         self._options.sitegroup[:] = 0  # Diagnostic markers are invisible to the ZED.
         self._matcher = cv2.StereoSGBM_create(
@@ -125,13 +131,13 @@ class Rig:
 
     def _capture_lidar(self):
         site = self._data.site(self._lidar_site)
-        beams = np.ascontiguousarray(self._rays @ site.xmat.reshape(3, 3).T)
-        ranges = np.empty(len(beams))
-        # MuJoCo requires an ID scratch array. Only ranges leave this transducer.
-        geom_ids = np.empty(len(beams), dtype=np.int32)
-        mj.mj_multiRay(self._model, self._data, site.xpos, beams.ravel(),
-                       np.array([1, 1, 1, 0, 1, 1], np.uint8), 1, -1, geom_ids, ranges,
-                       None, len(beams), LIDAR_RANGE_M[1])
+        beams = self._rays @ site.xmat.reshape(3, 3).T
+        origin = site.xpos
+        # MuJoCo 3.8's batched rays can skip the nearest surface of a compound body.
+        ranges = np.fromiter(
+            (mj.mj_ray(self._model, self._data, origin, ray, _LIDAR_GEOM_GROUPS, 1, -1, None) for ray in beams),
+            dtype=float, count=len(beams),
+        )
         ranges += self._lidar_rng.normal(0, 0.015, len(beams))
         valid = ((ranges >= LIDAR_RANGE_M[0]) & (ranges <= LIDAR_RANGE_M[1]) &
                  (self._lidar_rng.random(len(beams)) > 0.01))
@@ -150,18 +156,37 @@ class Rig:
             self._renderer.update_scene(self._data, camera=camera, scene_option=self._options)
             rgb = self._renderer.render()
             noisy = np.clip(rgb + self._rgb_rng.normal(0, 1.5, rgb.shape), 0, 255).astype(np.uint8)
-            gray.append(cv2.cvtColor(noisy, cv2.COLOR_RGB2GRAY))
-            ok, jpeg = cv2.imencode(".jpg", noisy[:, :, ::-1], [cv2.IMWRITE_JPEG_QUALITY, 78])
+            # Keep stereo matching and its texture threshold on the calibrated depth grid.
+            luma = cv2.cvtColor(noisy, cv2.COLOR_RGB2GRAY)
+            gray.append(cv2.resize(luma, (DEPTH_WIDTH, DEPTH_HEIGHT), interpolation=cv2.INTER_AREA))
+            ok, jpeg = cv2.imencode(".jpg", noisy[:, :, ::-1], [cv2.IMWRITE_JPEG_QUALITY, JPEG_QUALITY])
             if not ok:
                 raise RuntimeError("Stereo image encoding failed")
             images.append(base64.b64encode(jpeg).decode("ascii"))
 
+            if camera == "zed_left" and self._tracked_bodies:
+                # Score this exact frame, including occlusion. Keep labels off the sensor link.
+                self._renderer.enable_segmentation_rendering()
+                try:
+                    labels = self._renderer.render()
+                finally:
+                    self._renderer.disable_segmentation_rendering()
+                geom_ids = labels[:, :, 0][labels[:, :, 1] == mj.mjtObj.mjOBJ_GEOM]
+                bodies = self._model.geom_bodyid[geom_ids]
+                base_xy = self._data.body("base").xpos[:2]
+                self.frame_evidence = {
+                    name: {"pixels": int(np.count_nonzero(bodies == body)),
+                           "distance_m": float(np.linalg.norm(base_xy - self._data.xpos[body, :2]))}
+                    for name, body in self._tracked_bodies.items()
+                }
+                self.frame_evidence["base_xy"] = base_xy.tolist()
+
         # Rectified x disparity d gives optical-axis depth fx*baseline/d.
         disparity = self._matcher.compute(*gray).astype(np.float32) / 16
         reverse = self._matcher.compute(gray[1][:, ::-1], gray[0][:, ::-1])[:, ::-1] / 16
-        right_x = np.rint(np.arange(WIDTH) - disparity).astype(int).clip(0, WIDTH - 1)
+        right_x = np.rint(np.arange(DEPTH_WIDTH) - disparity).astype(int).clip(0, DEPTH_WIDTH - 1)
         consistent = np.abs(disparity - np.take_along_axis(reverse, right_x, axis=1)) <= 1
-        depth = FOCAL_PX * BASELINE_M / np.maximum(disparity, 0.01)
+        depth = DEPTH_FOCAL_PX * BASELINE_M / np.maximum(disparity, 0.01)
         # A match between two featureless patches provides no range information.
         pixels = gray[0].astype(np.float32)
         variance = cv2.blur(pixels**2, (9, 9)) - cv2.blur(pixels, (9, 9))**2
