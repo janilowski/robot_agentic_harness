@@ -11,7 +11,22 @@ class MissionTests(unittest.TestCase):
         with patch("sys.argv", ["demo.py", "--offline", "--headless"]), \
                 patch("demo.run_trial", return_value={"error": None}) as run, patch("builtins.print"):
             main()
-        run.assert_called_once_with("Offline reactive instrument check.", 42, True, True, None)
+        run.assert_called_once_with("Offline reactive instrument check.", 42, True, True, None, "arena")
+
+    @patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"})
+    def test_university_cli_defaults_to_exploration(self):
+        with patch("sys.argv", ["demo.py", "--scene", "university", "--seed", "31"]), \
+                patch("demo.run_trial", return_value={"error": None}) as run, patch("builtins.print"):
+            main()
+        run.assert_called_once_with("Explore the room and describe what you see.", 31, False, False, None, "university")
+
+    def test_university_cannot_score_arena_targets(self):
+        with patch("demo.start_agent") as start:
+            report = run_trial("Count cylinders.", 42, offline=True, headless=True, trial="survey", scene="university")
+        self.assertIn("--scene arena", report["error"])
+        self.assertEqual(report["scene"], "university")
+        self.assertFalse(report["evaluation"]["success"])
+        start.assert_not_called()
 
     @patch.dict(os.environ, {"OPENAI_API_KEY": ""})
     def test_isolated_offline_worker_uses_only_instruments(self):

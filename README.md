@@ -1,6 +1,6 @@
 # Sensor-grounded Go2 missions
 
-A multimodal model operates a simulated Unitree Go2 through its onboard instruments. It chooses when to look, scan, walk, turn, stop or finish. MuJoCo simulates the leg motors, floor contacts and room. Live episodes have a fresh room, initial heading and sensor noise unless you supply a seed.
+A multimodal model operates a simulated Unitree Go2 through its onboard instruments. It chooses when to look, scan, walk, turn, stop or finish. MuJoCo simulates the leg motors, floor contacts and room. The default arena randomizes the layout, initial heading and sensor noise. The university scene reproduces a fixed robotics lab.
 
 ## Run on Fedora x86-64
 
@@ -16,6 +16,23 @@ OPENAI_MODEL=gpt-6-luna uv run --locked --env-file .env demo.py --headless --tri
 Set `OPENAI_API_KEY` in your shell or in the ignored `.env` file. The default model is `gpt-6.2-sol`. Use `--offline` for a deterministic, sensor-reactive instrument check without a language model (default seed 42). Add `--headless` to skip the spectator window. A saved report records the seed, actions, sensor summaries, model usage and independent score where available. Pass its integer `--seed` to replay the layout. Live model decisions can vary.
 
 The paired live pilot used four held-out rooms. Both models gave the correct cylinder count in both survey rooms. Only one of the four approaches ended within the requested metre. [Pilot results and action records](experiments/README.md)
+
+## University robotics lab
+
+![Cutaway of the reconstructed lab, with the Go2 among the floor markings and workstations](assets/university/cutaway.jpg)
+
+```bash
+uv run --locked demo.py --scene university --offline
+uv run --locked --env-file .env demo.py --scene university "Find the checkerboard and describe what is beside it."
+```
+
+The Go2 starts in the central aisle facing the projection screen. The two visitor chairs can slide or tip under contact. Desk frames, casters, cabinets, racks and cartons provide fixed collision surfaces. The seed controls instrument noise. The scored approach and survey missions use the default arena.
+
+Open the **GLB** in Blender or another glTF viewer to inspect the room separately from the active robot. Hide `suspended_ceiling` to look down into it. The shell and furniture have separate nodes, and each desk, chair and rack can be selected individually. [Room model (.glb)](assets/university/university-lab.glb) · [Four simulated interior views](assets/university/interior-views.jpg)
+
+The **MuJoCo scene** is the editable physics model. The shell contains the walls, floor, ceiling, open entrance and fixed wall fittings. Prop placements are in metres, with +X toward the projection screen, +Y toward the whiteboard and +Z up. [Scene](university.xml) · [Room shell](assets/university/shell.xml) · [Prop placements](assets/university/props.xml) · [Furniture definitions](assets/university/furniture.xml)
+
+The reconstruction uses `IMG_0453` through `IMG_0460`. Assuming 600 mm ceiling tiles and checking against the doorway gives an estimated **6.0 × 5.75 m** interior and **2.95 m** ceiling. The window panes, rack fronts and several surface finishes use rectified photo details. Twelve tape marks were located from the photos, with two more inferred from the whiteboard diagram. The visible hallway ends in a modeled recess. Dimensions, chair masses and friction are estimates. [Project issue #1](https://github.com/janilowski/robot_agentic_harness/issues/1)
 
 ## Information boundary
 

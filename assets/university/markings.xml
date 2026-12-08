@@ -1,0 +1,59 @@
+<mujocoinclude>
+  <!-- Numbered tape course. Marks 4 and 8 follow the route diagram on the whiteboard. -->
+  <body name="tape_1" pos="0.77 2.01 0" euler="0 0 1.536" childclass="lab_detail">
+    <geom pos="0 0 .00010" size="0.156 .021 .00010" rgba=".26 .56 .65 1" mass="0"/>
+    <geom pos="0 0 .00020" size=".021 0.156 .00010" rgba=".26 .56 .65 1" mass="0"/>
+  </body>
+  <body name="tape_2" pos="0.97 -1.00 0" euler="0 0 0.140" childclass="lab_detail">
+    <geom pos="0 0 .00010" size="0.148 .021 .00010" rgba=".26 .56 .65 1" mass="0"/>
+    <geom pos="0 0 .00020" size=".021 0.148 .00010" rgba=".26 .56 .65 1" mass="0"/>
+  </body>
+  <body name="tape_3" pos="1.88 1.50 0" euler="0 0 0.908" childclass="lab_detail">
+    <geom pos="0 0 .00010" size="0.137 .021 .00010" rgba=".26 .56 .65 1" mass="0"/>
+    <geom pos="0 0 .00020" size=".021 0.137 .00010" rgba=".26 .56 .65 1" mass="0"/>
+  </body>
+  <body name="tape_4" pos="-0.07 -0.59 0" euler="0 0 0.646" childclass="lab_detail">
+    <geom pos="0 0 .00010" size="0.148 .021 .00010" rgba=".26 .56 .65 1" mass="0"/>
+    <geom pos="0 0 .00020" size=".021 0.148 .00010" rgba=".26 .56 .65 1" mass="0"/>
+  </body>
+  <body name="tape_5" pos="2.00 -0.60 0" euler="0 0 0.681" childclass="lab_detail">
+    <geom pos="0 0 .00010" size="0.156 .021 .00010" rgba=".26 .56 .65 1" mass="0"/>
+    <geom pos="0 0 .00020" size=".021 0.156 .00010" rgba=".26 .56 .65 1" mass="0"/>
+  </body>
+  <body name="tape_6" pos="-0.28 1.50 0" euler="0 0 0.785" childclass="lab_detail">
+    <geom pos="0 0 .00010" size="0.136 .021 .00010" rgba=".26 .56 .65 1" mass="0"/>
+    <geom pos="0 0 .00020" size=".021 0.136 .00010" rgba=".26 .56 .65 1" mass="0"/>
+  </body>
+  <body name="tape_7" pos="1.98 0.47 0" euler="0 0 0.070" childclass="lab_detail">
+    <geom pos="0 0 .00010" size="0.153 .021 .00010" rgba=".26 .56 .65 1" mass="0"/>
+    <geom pos="0 0 .00020" size=".021 0.153 .00010" rgba=".26 .56 .65 1" mass="0"/>
+  </body>
+  <body name="tape_8" pos="-0.18 0.45 0" euler="0 0 0.000" childclass="lab_detail">
+    <geom pos="0 0 .00010" size="0.148 .021 .00010" rgba=".26 .56 .65 1" mass="0"/>
+    <geom pos="0 0 .00020" size=".021 0.148 .00010" rgba=".26 .56 .65 1" mass="0"/>
+  </body>
+  <body name="tape_9" pos="1.96 2.45 0" euler="0 0 0.628" childclass="lab_detail">
+    <geom pos="0 0 .00010" size="0.170 .021 .00010" rgba=".91 .81 .45 1" mass="0"/>
+    <geom pos="0 0 .00020" size=".021 0.170 .00010" rgba=".91 .81 .45 1" mass="0"/>
+  </body>
+  <body name="tape_10" pos="2.01 -1.59 0" euler="0 0 0.611" childclass="lab_detail">
+    <geom pos="0 0 .00010" size="0.163 .021 .00010" rgba=".91 .81 .45 1" mass="0"/>
+    <geom pos="0 0 .00020" size=".021 0.163 .00010" rgba=".91 .81 .45 1" mass="0"/>
+  </body>
+  <body name="tape_11" pos="1.33 2.21 0" euler="0 0 0.419" childclass="lab_detail">
+    <geom pos="0 0 .00010" size="0.170 .021 .00010" rgba=".91 .81 .45 1" mass="0"/>
+    <geom pos="0 0 .00020" size=".021 0.170 .00010" rgba=".91 .81 .45 1" mass="0"/>
+  </body>
+  <body name="tape_12" pos="1.42 -1.27 0" euler="0 0 1.047" childclass="lab_detail">
+    <geom pos="0 0 .00010" size="0.160 .021 .00010" rgba=".91 .81 .45 1" mass="0"/>
+    <geom pos="0 0 .00020" size=".021 0.160 .00010" rgba=".91 .81 .45 1" mass="0"/>
+  </body>
+  <body name="tape_13" pos="0.25 1.78 0" euler="0 0 0.541" childclass="lab_detail">
+    <geom pos="0 0 .00010" size="0.166 .021 .00010" rgba=".91 .81 .45 1" mass="0"/>
+    <geom pos="0 0 .00020" size=".021 0.166 .00010" rgba=".91 .81 .45 1" mass="0"/>
+  </body>
+  <body name="tape_14" pos="0.45 -0.80 0" euler="0 0 1.204" childclass="lab_detail">
+    <geom pos="0 0 .00010" size="0.146 .021 .00010" rgba=".91 .81 .45 1" mass="0"/>
+    <geom pos="0 0 .00020" size=".021 0.146 .00010" rgba=".91 .81 .45 1" mass="0"/>
+  </body>
+</mujocoinclude>

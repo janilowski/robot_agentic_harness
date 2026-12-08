@@ -1,0 +1,101 @@
+<mujoco model="University furniture">
+  <compiler angle="radian"/>
+  <default>
+    <default class="chair_frame"><geom rgba=".48 .48 .47 1"/></default>
+    <default class="visitor_legs"><geom type="capsule" size=".009" rgba=".48 .48 .47 1" priority="1" friction=".43 .005 .0001"/></default>
+    <default class="chair_plastic"><geom rgba=".067 .069 .075 1"/></default>
+    <default class="chair_fabric"><geom rgba=".155 .153 .168 1"/></default>
+    <default class="desk_frame"><geom type="box" rgba=".57 .56 .54 1"/></default>
+  </default>
+  <worldbody>
+    <!-- Seated users face local +Y. Five separate spokes leave gaps at ankle height. -->
+    <body name="office_chair">
+      <geom type="cylinder" size=".042 .156" pos="0 0 .253" class="chair_frame"/>
+      <replicate count="5" euler="0 0 1.256637">
+        <geom type="capsule" fromto="0 0 .17 .31 0 .078" size=".021" class="chair_frame"/>
+        <geom type="cylinder" pos=".312 0 .046" quat=".707107 .707107 0 0" size=".046 .024" class="chair_plastic"/>
+      </replicate>
+      <geom type="box" size=".22 .212 .031" pos="0 0 .424" class="chair_plastic"/>
+      <geom type="ellipsoid" size=".26 .25 .057" pos="0 .012 .466" class="chair_fabric"/>
+      <geom type="box" size=".045 .026 .26" pos="0 -.245 .72" euler="-.075 0 0" class="chair_plastic"/>
+      <geom type="box" size=".208 .041 .25" pos="0 -.217 .755" euler="-.075 0 0" class="chair_plastic"/>
+      <geom type="ellipsoid" size=".229 .066 .272" pos="0 -.187 .758" euler="-.075 0 0" class="chair_fabric"/>
+      <geom type="box" size=".032 .018 .10" pos="0 -.255 1.03" class="chair_plastic"/>
+      <geom type="ellipsoid" size=".153 .061 .084" pos="0 -.239 1.112" class="chair_fabric"/>
+      <frame pos="-.265 0 0">
+        <replicate count="2" offset=".53 0 0">
+          <geom type="capsule" size=".015" fromto="0 -.04 .43 0 -.03 .65" class="chair_frame"/>
+          <geom type="box" size=".036 .112 .019" pos="0 -.02 .659" class="chair_plastic"/>
+        </replicate>
+      </frame>
+    </body>
+
+    <body name="visitor_chair">
+      <!-- Estimated mass and inertia include the steel frame and plywood shell. -->
+      <freejoint name="pose"/>
+      <inertial mass="5.3" pos="0 -.047 .405" diaginertia=".27 .24 .21"/>
+      <geom type="box" size=".218 .205 .013" pos="0 0 .432" rgba=".82 .68 .49 1"/>
+      <geom type="box" size=".212 .198 .014" pos="0 .01 .454" class="chair_fabric"/>
+      <geom type="box" size=".203 .011 .211" pos="0 -.219 .645" euler="-.13 0 0" rgba=".82 .68 .49 1"/>
+      <frame pos="-.20 0 0">
+        <replicate count="2" offset=".40 0 0">
+          <geom fromto="0 .221 .009 0 .166 .42" class="visitor_legs"/>
+          <geom fromto="0 -.238 .009 0 -.163 .42" class="visitor_legs"/>
+          <geom type="capsule" size=".01" fromto="0 -.164 .415 0 .166 .415" class="chair_frame"/>
+        </replicate>
+      </frame>
+    </body>
+
+    <!-- The T-shaped desk feet run under the desk, leaving its centre open. -->
+    <body name="underframe" childclass="desk_frame">
+      <frame pos="-.739 0 0">
+        <replicate count="2" offset="1.478 0 0">
+          <geom size=".031 .354 .018" pos="0 0 .026"/>
+          <geom size=".022 .073 .341" pos="0 .055 .385"/>
+          <geom size=".029 .312 .019" pos="0 0 .715"/>
+        </replicate>
+      </frame>
+      <geom size=".72 .021 .025" pos="0 .23 .689"/>
+    </body>
+
+    <body name="monitor">
+      <geom type="ellipsoid" size=".133 .091 .015" pos="0 0 .015" class="chair_plastic"/>
+      <geom type="box" size=".025 .023 .078" pos="0 .017 .09" class="chair_plastic"/>
+      <geom type="box" size=".247 .019 .149" pos="0 .016 .305" class="chair_plastic"/>
+      <geom type="box" size=".237 .001 .137" pos="0 -.004 .308" rgba=".018 .020 .023 1" contype="0" conaffinity="0"/>
+    </body>
+
+    <body name="tall_cupboard">
+      <geom type="box" size=".419 .277 1.405" pos="0 0 1.405" rgba=".73 .63 .50 1"/>
+      <frame pos="-.207 0 0">
+        <replicate count="2" offset=".414 0 0">
+          <geom type="box" size=".204 .012 .952" pos="0 -.289 1.013" rgba=".67 .65 .63 1"/>
+          <geom type="box" size=".204 .012 .418" pos="0 -.289 2.389" rgba=".67 .65 .63 1"/>
+        </replicate>
+      </frame>
+      <frame pos="-.027 0 0">
+        <replicate count="2" offset=".054 0 0">
+          <geom type="capsule" size=".009" fromto="0 -.32 1.022 0 -.32 1.148" class="chair_frame"/>
+          <geom type="capsule" size=".009" fromto="0 -.32 2.045 0 -.32 2.171" class="chair_frame"/>
+        </replicate>
+      </frame>
+    </body>
+
+    <body name="drawer_pedestal">
+      <geom type="box" size=".208 .279 .283" pos="0 0 .347" rgba=".57 .57 .56 1"/>
+      <frame pos="0 -.287 .165">
+        <replicate count="3" offset="0 0 .181">
+          <geom type="box" size=".205 .011 .089" rgba=".67 .65 .63 1"/>
+          <geom type="box" size=".057 .009 .007" pos="0 -.018 .052" class="chair_frame"/>
+        </replicate>
+      </frame>
+      <frame pos="-.16 -.226 .04">
+        <replicate count="2" offset=".32 0 0">
+          <replicate count="2" offset="0 .452 0">
+            <geom type="cylinder" size=".04 .016" quat=".707107 .707107 0 0" class="chair_plastic"/>
+          </replicate>
+        </replicate>
+      </frame>
+    </body>
+  </worldbody>
+</mujoco>
