@@ -10,16 +10,29 @@ from demo import run_trial
 
 
 class SupervisorTests(unittest.TestCase):
-    def run_worker(self, code, exchange, timeout=1.5):
-        world = SimpleNamespace(exchange=exchange, ticks=0, data=SimpleNamespace(time=1.0), close=Mock())
+    def run_worker(self, code, exchange, timeout=1.5, trial=None):
+        world = SimpleNamespace(exchange=exchange, ticks=0, data=SimpleNamespace(time=1.0), close=Mock(),
+                                objects=[], trace=[[1.0, 0, 0, 0, 1]])
         worker = subprocess.Popen([sys.executable, "-u", "-c", "import json,sys,time\n" + code],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         with patch("demo.World", return_value=world), patch("demo.start_agent", return_value=worker), \
                 patch("demo.WALL_TIMEOUT_S", timeout):
-            result = run_trial("Test the instrument link.", 42, offline=True, headless=True)
+            result = run_trial("Test the instrument link.", 42, offline=True, headless=True, trial=trial)
         self.assertIsNotNone(worker.poll())
         world.close.assert_called_once()
         return result
+
+    def test_worker_failure_after_finish_invalidates_score(self):
+        result = self.run_worker("""
+sys.stdin.readline()
+report = {'claim': {'success': True, 'summary': 'count=0'}, 'error': None, 'actions': [], 'usage': {}}
+print(json.dumps({'channel': 'finish', 'argument': report}), flush=True)
+assert json.loads(sys.stdin.readline()) == {'ok': True}
+sys.exit(7)
+""", Mock(), trial="survey")
+        self.assertFalse(result["evaluation"]["success"])
+        self.assertTrue(result["evaluation"]["claimed_success"])
+        self.assertIn("7", result["error"])
 
     def test_partial_worker_message_cannot_block_past_deadline(self):
         started = time.monotonic()
