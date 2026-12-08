@@ -133,7 +133,9 @@ def run_trial(mission, seed, offline, headless, trial=None, scene=ARENA):
                 if channel == "finish":
                     finish = {key: arg[key] for key in finish}
                     send({"ok": True})
-                    worker.wait(timeout=min(10, max(0, deadline - time.monotonic())))
+                    status = worker.wait(timeout=min(10, max(0, deadline - time.monotonic())))
+                    if status and not finish["error"]:
+                        finish["error"] = f"Agent exited with status {status}."
                     break
                 try:
                     reply = world.exchange(channel, arg)
