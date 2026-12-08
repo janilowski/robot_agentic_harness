@@ -19,7 +19,7 @@ class ParallaxTests(unittest.TestCase):
                     "checkerboard_case": {"pixels": 300, "distance_m": 1}}
         hidden = {**side, "checkerboard_case": {"pixels": 0, "distance_m": math.sqrt(5)}}
         close_a = {**first, "base_xy": [-0.5, 0], "checkerboard_case": {"pixels": 300, "distance_m": 0.5}}
-        close_b = {**close_a, "time_s": 2, "base_xy": [0, -0.5]}
+        close_b = {**close_a, "time_s": 2, "base_xy": [0, -0.45], "checkerboard_case": {"pixels": 300, "distance_m": 0.45}}
         for reason, views, passed in (
             ("lateral travel", [first, side], True),
             ("same position after a turn", [first, {**first, "time_s": 2}], False),

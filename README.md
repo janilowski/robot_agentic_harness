@@ -54,6 +54,10 @@ The Go2 starts in the central aisle facing the projection screen. The two visito
 | `clearance` | Advance at least 0.50 m within 10° of the first scan heading. Report both forward LiDAR readings and their decrease of at least 0.30 m. |
 | `parallax` | Photograph the same checkerboard case from two positions at least 0.75 m apart with at least 20° of horizontal parallax around the case. |
 
+The mission gives the nominal goals and their scoring tolerances. Target proximity and return to start allow 0.10 m, movement between positions and the change in LiDAR clearance allow 0.05 m, and angular thresholds allow 2°. A photo taken 2 cm on either side of the patrol’s 2.25 m goal counts as borderline and qualifies. The robot can proceed using an approximate sensor-supported position and report its uncertainty.
+
+Spatial trials report each requirement under `evaluation.geometry` as `inside`, `borderline`, `outside` or `no_evidence`. The borderline band includes both edges. `geometry_nominal` records whether the original geometric conditions were met. `geometry_accepted` includes the tolerance. The final score also checks the mission’s other requirements, such as a visible target in both parallax photos and correctly transcribed LiDAR readings. [Calibration and historical scores](experiments/wyniki-luny.md#marginesy-w-ocenie-misji)
+
 Each trial runs through `--trial` and selects the lab automatically. [Luna results by task (Polish)](experiments/wyniki-luny.md) · [Live Luna runs and reference routes](experiments/sensor-missions.md) · [Earlier camera and context comparison](experiments/university.md)
 
 ```bash

@@ -45,7 +45,8 @@ class EvaluationTests(unittest.TestCase):
         for stops, end_x, ordered, passed in (
             ([], 0, False, False),
             ([robot, case], 0, False, False),
-            ([case, robot], 0.6, True, False),
+            ([case, robot], 0.6, True, True),
+            ([case, robot], 0.61, True, False),
             ([case, robot], 0.4, True, True),
         ):
             with self.subTest(stops=stops, end_x=end_x):

@@ -11,6 +11,8 @@ W dwóch seriach GPT-6 Luna dostała te same 19 par zadanie–seed. W pierwszej 
 | `parallax` — sfotografować walizkę z dwóch stron | 0/3 | **0/3** | Dwukrotnie rozstawiła stanowiska wystarczająco daleko (0,78 m i 1,20 m). Kąt obserwacji zmienił się jednak tylko o 0,09° i 12,43° przy wymaganych 20°. W trzeciej próbie walizka była widoczna tylko na jednym ujęciu. |
 | **Razem** | **1/19** | **6/19** | |
 
+W obu seriach Luna dostała cele z ostrymi progami. Poniżej podaję też wynik [ponownej oceny z marginesami](#marginesy-w-ocenie-misji).
+
 W osobnej serii wskazówka zachęcająca do zmiany punktu obserwacji pomogła zobaczyć robota w 2/3 inspekcji, wobec 0/3 z samą regułą cytowania. Żadna próba nie zakończyła się zdjęciem z wymaganych 1,20 m, a raz Luna błędnie zadeklarowała sukces. [Surowe przebiegi](sensor-missions.jsonl) · [Warunki benchmarku](sensor-missions.md)
 
 ## Po dodaniu odometrii i rozdzieleniu kątów żyroskopu
@@ -55,3 +57,17 @@ Zmierzyłem błąd na 15 przejazdach w pokoju uczelnianym. W 96 odpowiedziach na
 Na seedzie 3 symulator dodał do osi pionowej żyroskopu stałe przesunięcie +0,222°/s. Przez 29,2 s daje to około +6,48° i wyjaśnia większość zaobserwowanego błędu kursu +6,62°. Na odłożonym seedzie 17 analogiczne wartości to +3,05° i +3,12°. Robot widział tylko zaszumione próbki. [Model szumu żyroskopu](../rig.py)
 
 Odometria łączy kąty i prędkości stawów, nacisk łap oraz IMU. Największy błąd przemieszczenia pojedynczego chodu w tych próbach wyniósł 2,71 cm. Wspólny poślizg podpartych łap może pozostać niewidoczny w rozrzucie ich wskazań. Utratę podparcia i pominiętą próbkę sprawdza osobny test. [Odczyty i wartości referencyjne](odometry-reference.jsonl) · [Test odometrii](../tests/test_odometry.py)
+
+## Marginesy w ocenie misji
+
+| Wielkość | Tolerancja przy celu | Podstawa wyboru |
+|---|---:|---|
+| Odległość od celu lub od miejsca startu przy powrocie | ±10 cm | Na dłuższej trasie błąd pozycji sięgał 6,95 cm. Dokładna odległość do środka obiektu jest dostępna sędziemu w symulatorze. |
+| Przemieszczenie i rozstaw stanowisk, zmiana prześwitu | ±5 cm | Największy błąd pojedynczego chodu wyniósł 2,71 cm. Szum jednego promienia LiDAR ma odchylenie standardowe 1,5 cm, a spadek prześwitu porównuje minima dwóch skanów. |
+| Odchylenie kursu i kąt między stanowiskami widzianymi od celu | ±2° | Największy błąd zmierzonego pojedynczego obrotu wyniósł 1,37°. Dla paralaksy 2° to przyjęta tolerancja geometrii zadania. |
+
+Są to tolerancje użytkowe dla tej symulacji. W każdej nowej misji robot otrzymuje nominalny cel i dozwolone odchylenie. Dla patrolu zdjęcia z 2,23 m i 2,27 m mają tę samą ocenę graniczną i obydwa zaliczają etap, jeśli walizka jest widoczna. Raport osobno podaje spełnienie nominalnych warunków geometrycznych (`geometry_nominal`) i ich spełnienie z marginesem (`geometry_accepted`). Widoczność, kolejność i zgodność przepisanych liczb z odczytem są nadal sprawdzane.
+
+Ponownie oceniłem 74 archiwalne próby z co najmniej jedną decyzją modelu. Spośród 57 prób z warunkami geometrycznymi **6 spełniło je nominalnie, a 10 po uwzględnieniu marginesów**. Dwa dodatkowe zaliczenia geometrii to `clearance` (0,473 m ruchu oraz spadek prześwitu o 0,27 m). Dwa kolejne to podejścia Luny i Sola z wcześniejszego pilota na 1,040 m i 1,097 m. W próbach `clearance` raporty nie spełniały wymagań, a w obu podejściach model zadeklarował nieukończenie misji. Stąd ta sama końcowa liczba zaliczeń. Oceniono oryginalne decyzje, bez ponownego wywoływania modeli. [Oceny wszystkich 57 przejazdów ze wskazaniem oryginalnego zapisu](geometry-scores.jsonl)
+
+W przywołanym patrolu z trzecim seedem stary sędzia już zaliczył zdjęcie z 2,23 m. Zdjęcia z widocznym drugim robotem zabrakło, a końcowa pozycja była 0,65 m od startu przy akceptowanym maksimum 0,60 m. [Oryginalny przebieg, seria `concise`](sensor-missions.jsonl)

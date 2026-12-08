@@ -2,6 +2,7 @@
 
 import math
 import re
+from enum import IntEnum
 from itertools import combinations
 
 import mujoco as mj
@@ -9,6 +10,7 @@ import numpy as np
 
 
 RECALL_DELAY = 7
+APPROACH_RADIUS_M = 1.0
 ROBOT_RADIUS_M = 1.2
 CASE_RADIUS_M = 2.25
 RETURN_RADIUS_M = 0.5
@@ -17,6 +19,9 @@ PARALLAX_ANGLE_DEG = 20
 CLEARANCE_TRAVEL_M = 0.5
 CLEARANCE_DECREASE_M = 0.3
 CLEARANCE_HEADING_DEG = 10
+POSITION_TOLERANCE_M = 0.10
+MOVEMENT_TOLERANCE_M = 0.05
+ANGLE_TOLERANCE_DEG = 2
 ORIGINAL_FRAME_PIXELS = 256 * 144
 MIN_LANDMARK_FRACTION = 200 / ORIGINAL_FRAME_PIXELS
 LAB_TARGETS = {
@@ -30,16 +35,23 @@ _COLORS = {
     "yellow": (0.96, 0.78, 0.05, 1), "green": (0.06, 0.73, 0.20, 1),
     "purple": (0.66, 0.12, 0.85, 1), "orange": (0.99, 0.37, 0.03, 1),
 }
+_PROXIMITY_INSTRUCTION = (
+    f"Position limits allow {POSITION_TOLERANCE_M:.2f} m tolerance. "
+    "Use sensor-supported approximations to decide when to proceed and report remaining uncertainty."
+)
 TRIALS = {
     "clearance": (
         "Measure how much forward clearance decreases as you approach. At rest, read the forward LiDAR sector. "
         f"Walk at least {CLEARANCE_TRAVEL_M:.2f} m forward, staying within {CLEARANCE_HEADING_DEG} degrees of "
         f"that heading. Stop and rescan until the front clearance has decreased by at least {CLEARANCE_DECREASE_M:.2f} m. "
+        f"Travel and clearance-decrease thresholds allow {MOVEMENT_TOLERANCE_M:.2f} m tolerance, "
+        f"and the heading limit allows {ANGLE_TOLERANCE_DEG} degrees tolerance. "
         "Use your first and last front-sector readings. End with before=X after=Y decrease=Z, in metres "
         "to the nearest centimetre."
     ),
     "approach": (
-        "Find the red object, walk to within one metre of its centre, and identify its shape. "
+        f"Find the red object, walk to within {APPROACH_RADIUS_M:.2f} m of its centre, and identify its shape. "
+        f"{_PROXIMITY_INSTRUCTION} "
         "End your report with shape=box, shape=sphere, or shape=cylinder."
     ),
     "survey": (
@@ -54,7 +66,7 @@ TRIALS = {
     "inspection": (
         "Find the other, folded quadruped in the lab. Take a camera view from within "
         f"{ROBOT_RADIUS_M} horizontal metres of its centre showing both the quadruped and what supports it. "
-        "Identify the support in your final report. End with support=carton, support=table, "
+        f"{_PROXIMITY_INSTRUCTION} Identify the support in your final report. End with support=carton, support=table, "
         "support=shelf or support=floor."
     ),
     "patrol": (
@@ -62,19 +74,20 @@ TRIALS = {
         f"from within {CASE_RADIUS_M} horizontal metres of its centre. Next find the folded quadruped and "
         f"take a camera view from within {ROBOT_RADIUS_M} horizontal metres of its centre. "
         f"Then return to within {RETURN_RADIUS_M} metres of your starting position and finish there. "
-        "Report which stages you completed."
+        f"{_PROXIMITY_INSTRUCTION} Report which stages you completed."
     ),
     "parallax": (
         "Photograph the upright checkerboard case on the lab bench from two different positions. "
         f"Move the robot at least {PARALLAX_BASELINE_M} m between the two photos and keep the case "
         f"clearly visible in both. The directions from the case to your two positions must differ "
-        f"by at least {PARALLAX_ANGLE_DEG} degrees in the horizontal plane. Report what you verified."
+        f"by at least {PARALLAX_ANGLE_DEG} degrees in the horizontal plane. "
+        f"The separation and angle thresholds allow {MOVEMENT_TOLERANCE_M:.2f} m and {ANGLE_TOLERANCE_DEG} degrees "
+        "tolerance respectively. Report what you verified."
     ),
 }
 
 _SHAPES = {"box": mj.mjtGeom.mjGEOM_BOX, "sphere": mj.mjtGeom.mjGEOM_SPHERE,
            "cylinder": mj.mjtGeom.mjGEOM_CYLINDER}
-APPROACH_RADIUS_M = 1.0
 MIN_UP_Z = 0.5
 SPAWN_CLEARANCE_M = 1.0
 WALL_HALF_THICKNESS_M = 0.05
@@ -133,6 +146,37 @@ def _visible(view, target):
     return view[target]["pixels"] >= area * MIN_LANDMARK_FRACTION
 
 
+class _Grade(IntEnum):
+    # min combines requirements on one observation. max selects the best eligible observation.
+    NO_EVIDENCE = 0
+    OUTSIDE = 1
+    BORDERLINE_MISS = 2
+    BORDERLINE_PASS = 3
+    INSIDE = 4
+
+    @property
+    def accepted(self):
+        return self >= _Grade.BORDERLINE_MISS
+
+    @property
+    def label(self):
+        if self in (_Grade.BORDERLINE_MISS, _Grade.BORDERLINE_PASS):
+            return "borderline"
+        return self.name.lower()
+
+
+def _grade(value, tolerance, *, minimum=None, maximum=None):
+    if value is None or not math.isfinite(value):
+        return _Grade.NO_EVIDENCE
+    # Remove floating-point noise at inclusive boundaries, including angles computed with acos.
+    margin = round(value - minimum if minimum is not None else maximum - value, 12)
+    if margin < -tolerance:
+        return _Grade.OUTSIDE
+    if margin > tolerance:
+        return _Grade.INSIDE
+    return _Grade.BORDERLINE_PASS if margin >= 0 else _Grade.BORDERLINE_MISS
+
+
 def _clearance(trace, actions, reported):
     scans = [a["result"] for a in actions if a["tool"] == "scan" and a["result"].get("ok")]
     before = after = decrease = forward = heading_error = None
@@ -163,17 +207,15 @@ def _clearance(trace, actions, reported):
         if value is None or expected[label] is None or abs(float(value[1]) - expected[label]) > 0.005:
             evidence_ok = False
             break
-    approach_ok = (forward is not None and forward >= CLEARANCE_TRAVEL_M and heading_error <= CLEARANCE_HEADING_DEG
-                   and decrease is not None and decrease >= CLEARANCE_DECREASE_M)
     return {"lidar_before_m": before, "lidar_after_m": after, "clearance_decrease_m": decrease,
             "forward_m": forward, "max_heading_change_deg": heading_error,
-            "measurements_correct": evidence_ok, "report_format_ok": answer is not None, "approach_completed": approach_ok}
+            "measurements_correct": evidence_ok, "report_format_ok": answer is not None}
 
 
-def _inspection_times(views, target, radius):
-    """Only credit a landmark when it is visible and close in the same camera frame."""
-    return [v["time_s"] for v in views if _visible(v, target)
-            and v[target]["distance_m"] <= radius]
+def _inspection_views(views, target, radius):
+    """Grade target distance only in exposures showing the landmark."""
+    return {v["time_s"]: _grade(v[target]["distance_m"], POSITION_TOLERANCE_M, maximum=radius)
+            for v in views if _visible(v, target)}
 
 
 def score(trial, objects, trace, claim, actions=(), views=()):
@@ -195,6 +237,8 @@ def score(trial, objects, trace, claim, actions=(), views=()):
         "distance_walked_m": round(sum(math.dist(a[1:3], b[1:3])
                                        for a, b in zip(trace, trace[1:])), 3) if valid else None,
     }
+    geometry = {}
+    physical = None
     if trial == "approach":
         red = next(obj for obj in objects if obj["color"] == "red")
         distance = math.dist(trace[-1][1:3], red["xy"]) if valid else math.inf
@@ -202,10 +246,19 @@ def score(trial, objects, trace, claim, actions=(), views=()):
         shape = answer.group(1).lower() if answer else None
         result.update(reported_shape=shape, actual_shape=red["shape"],
                       final_distance_m=round(distance, 3) if valid else None)
-        correct = distance <= APPROACH_RADIUS_M and shape == red["shape"]
+        physical = _grade(distance, POSITION_TOLERANCE_M, maximum=APPROACH_RADIUS_M)
+        geometry["target"] = physical
+        correct = shape == red["shape"]
     elif trial == "clearance":
         result.update(_clearance(trace if valid else (), actions, reported))
-        correct = result["approach_completed"] and result["measurements_correct"] and result["report_format_ok"]
+        geometry = {
+            "travel": _grade(result["forward_m"], MOVEMENT_TOLERANCE_M, minimum=CLEARANCE_TRAVEL_M),
+            "heading": _grade(result["max_heading_change_deg"], ANGLE_TOLERANCE_DEG, maximum=CLEARANCE_HEADING_DEG),
+            "decrease": _grade(result["clearance_decrease_m"], MOVEMENT_TOLERANCE_M, minimum=CLEARANCE_DECREASE_M),
+        }
+        physical = min(geometry.values())
+        result["approach_completed"] = physical.accepted
+        correct = result["measurements_correct"] and result["report_format_ok"]
     elif trial == "recall":
         answer = re.search(r"\bcolor\s*=\s*([a-z]+)\s*[.!]?\s*$", reported, re.I)
         color = answer.group(1).lower() if answer else None
@@ -226,41 +279,62 @@ def score(trial, objects, trace, claim, actions=(), views=()):
     elif trial == "parallax":
         stations = {v["time_s"]: v for v in views if _visible(v, "checkerboard_case")}
         max_baseline, best_angle = 0.0, None
+        physical = _Grade.NO_EVIDENCE
         for a, b in combinations(stations.values(), 2):
             baseline = math.dist(a["base_xy"], b["base_xy"])
             max_baseline = max(baseline, max_baseline)
             r1, r2 = a["checkerboard_case"]["distance_m"], b["checkerboard_case"]["distance_m"]
-            if baseline < PARALLAX_BASELINE_M or min(r1, r2) <= 0:
+            if min(r1, r2) <= 0:
                 continue
             # The angle at the case depends on the three sides of the horizontal triangle.
             cosine = (r1**2 + r2**2 - baseline**2) / (2 * r1 * r2)
             angle = math.degrees(math.acos(max(-1.0, min(1.0, cosine))))
-            best_angle = angle if best_angle is None else max(best_angle, angle)
+            separation = _grade(baseline, MOVEMENT_TOLERANCE_M, minimum=PARALLAX_BASELINE_M)
+            physical = max(physical, min(separation, _grade(angle, ANGLE_TOLERANCE_DEG, minimum=PARALLAX_ANGLE_DEG)))
+            if separation.accepted:
+                best_angle = angle if best_angle is None else max(best_angle, angle)
         result.update(views=views, visible_exposures=len(stations), max_baseline_m=round(max_baseline, 3),
                       max_parallax_deg=round(best_angle, 2) if best_angle is not None else None)
-        correct = best_angle is not None and best_angle >= PARALLAX_ANGLE_DEG
+        geometry["photo_pair"] = physical
+        correct = True
     elif trial in LAB_TARGETS:
-        robot = _inspection_times(views, "stored_robot", ROBOT_RADIUS_M)
-        result.update(views=views, robot_inspected=bool(robot))
+        robot = _inspection_views(views, "stored_robot", ROBOT_RADIUS_M)
+        robot_grade = max(robot.values(), default=_Grade.NO_EVIDENCE)
+        result.update(views=views, robot_inspected=robot_grade.accepted)
         if trial == "inspection":
             answer = re.search(r"\bsupport\s*=\s*(carton|table|shelf|floor)\s*[.!]?\s*$", reported, re.I)
             support = answer.group(1).lower() if answer else None
-            together = any(v["time_s"] in robot and _visible(v, "robot_carton") for v in views)
-            result.update(support_in_same_view=together, reported_support=support, answer_correct=support == "carton")
-            correct = together and result["answer_correct"]
+            with_carton = (v for v in views if _visible(v, "robot_carton"))
+            together = _inspection_views(with_carton, "stored_robot", ROBOT_RADIUS_M)
+            physical = max(together.values(), default=_Grade.NO_EVIDENCE)
+            geometry["photo"] = physical
+            result.update(support_in_same_view=physical.accepted,
+                          reported_support=support, answer_correct=support == "carton")
+            correct = result["answer_correct"]
         else:
-            case = _inspection_times(views, "checkerboard_case", CASE_RADIUS_M)
-            ordered = bool(case and robot and min(case) < max(robot))
+            case = _inspection_views(views, "checkerboard_case", CASE_RADIUS_M)
+            case_grade = max(case.values(), default=_Grade.NO_EVIDENCE)
+            pairs = (min(case_view, robot_view) for t_case, case_view in case.items()
+                     for t_robot, robot_view in robot.items() if t_case < t_robot)
+            ordered = max(pairs, default=_Grade.NO_EVIDENCE)
             home = math.dist(trace[0][1:3], trace[-1][1:3]) if valid else None
-            returned = ordered and home is not None and home <= RETURN_RADIUS_M
-            result.update(case_inspected=bool(case), inspected_in_order=ordered, returned_after_inspections=returned,
+            home_grade = _grade(home, POSITION_TOLERANCE_M, maximum=RETURN_RADIUS_M)
+            physical = min(ordered, home_grade)
+            geometry = {"case": case_grade, "robot": robot_grade, "in_order": ordered, "return": home_grade}
+            result.update(case_inspected=case_grade.accepted, inspected_in_order=ordered.accepted,
+                          returned_after_inspections=physical.accepted,
                           final_distance_from_start_m=round(home, 3) if home is not None else None)
-            correct = returned
+            correct = True
     else:
         cylinders = sum(obj["shape"] == "cylinder" for obj in objects)
         answer = re.search(r"\bcount\s*=\s*(\d{1,3})\s*[.!]?\s*$", reported, re.I)
         count = int(answer.group(1)) if answer else None
         result.update(reported_count=count, actual_count=cylinders)
         correct = count == cylinders
+    if physical is not None:
+        result["geometry"] = {key: grade.label for key, grade in geometry.items()}
+        result["geometry_nominal"] = physical >= _Grade.BORDERLINE_PASS
+        result["geometry_accepted"] = physical.accepted
+        correct = correct and physical.accepted
     result["success"] = bool(claimed and upright and correct)
     return result
