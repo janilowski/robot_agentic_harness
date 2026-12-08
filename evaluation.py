@@ -2,6 +2,7 @@
 
 import math
 import re
+from dataclasses import dataclass, replace
 from enum import IntEnum
 from itertools import combinations
 
@@ -165,16 +166,54 @@ class _Grade(IntEnum):
         return self.name.lower()
 
 
-def _grade(value, tolerance, *, minimum=None, maximum=None):
-    if value is None or not math.isfinite(value):
-        return _Grade.NO_EVIDENCE
-    # Remove floating-point noise at inclusive boundaries, including angles computed with acos.
-    margin = round(value - minimum if minimum is not None else maximum - value, 12)
-    if margin < -tolerance:
-        return _Grade.OUTSIDE
-    if margin > tolerance:
-        return _Grade.INSIDE
-    return _Grade.BORDERLINE_PASS if margin >= 0 else _Grade.BORDERLINE_MISS
+@dataclass(frozen=True)
+class _Metric:
+    value: float | None
+    unit: str
+    direction: str
+    target: float
+    tolerance: float = 0
+    times_s: tuple = ()
+
+    @property
+    def deviation(self):
+        if self.value is None or not math.isfinite(self.value):
+            return None
+        # Positive means the nominal requirement was missed. Round only floating-point noise.
+        difference = round(self.value - self.target, 12)
+        if self.direction == "min":
+            return -difference
+        if self.direction == "exact":
+            return abs(difference)
+        return difference
+
+    @property
+    def grade(self):
+        deviation = self.deviation
+        if deviation is None:
+            return _Grade.NO_EVIDENCE
+        if deviation > self.tolerance:
+            return _Grade.OUTSIDE
+        if deviation < -self.tolerance:
+            return _Grade.INSIDE
+        return _Grade.BORDERLINE_PASS if deviation <= 0 else _Grade.BORDERLINE_MISS
+
+    def report(self):
+        deviation = self.deviation
+        record = {"value": self.value if deviation is not None else None, "unit": self.unit,
+                  "direction": self.direction, "target": self.target, "tolerance": self.tolerance,
+                  "deviation": deviation, "excess": max(0, round(deviation - self.tolerance, 12))
+                  if deviation is not None else None}
+        if self.times_s:
+            record["times_s"] = list(self.times_s)
+        return record
+
+
+def _pair_quality(pair):
+    # Within one grade, prefer the pair with the smallest worst deviation in tolerance units.
+    first, second = pair
+    gaps = first.deviation / first.tolerance, second.deviation / second.tolerance
+    return min(first.grade, second.grade), -max(gaps), -min(gaps)
 
 
 def _clearance(trace, actions, reported):
@@ -213,9 +252,12 @@ def _clearance(trace, actions, reported):
 
 
 def _inspection_views(views, target, radius):
-    """Grade target distance only in exposures showing the landmark."""
-    return {v["time_s"]: _grade(v[target]["distance_m"], POSITION_TOLERANCE_M, maximum=radius)
-            for v in views if _visible(v, target)}
+    """Keep distinct visible exposures and select the nearest one for the distance requirement."""
+    missing = _Metric(None, "m", "max", radius, POSITION_TOLERANCE_M)
+    distances = {v["time_s"]: v[target]["distance_m"] for v in views if _visible(v, target)}
+    readings = [replace(missing, value=d, times_s=(t,)) for t, d in distances.items()
+                if d is not None and math.isfinite(d)]
+    return readings, min(readings, key=lambda reading: reading.value, default=missing)
 
 
 def score(trial, objects, trace, claim, actions=(), views=()):
@@ -238,6 +280,7 @@ def score(trial, objects, trace, claim, actions=(), views=()):
                                        for a, b in zip(trace, trace[1:])), 3) if valid else None,
     }
     geometry = {}
+    metrics = {}
     physical = None
     if trial == "approach":
         red = next(obj for obj in objects if obj["color"] == "red")
@@ -246,16 +289,18 @@ def score(trial, objects, trace, claim, actions=(), views=()):
         shape = answer.group(1).lower() if answer else None
         result.update(reported_shape=shape, actual_shape=red["shape"],
                       final_distance_m=round(distance, 3) if valid else None)
-        physical = _grade(distance, POSITION_TOLERANCE_M, maximum=APPROACH_RADIUS_M)
+        metrics["target"] = _Metric(distance, "m", "max", APPROACH_RADIUS_M, POSITION_TOLERANCE_M)
+        physical = metrics["target"].grade
         geometry["target"] = physical
         correct = shape == red["shape"]
     elif trial == "clearance":
         result.update(_clearance(trace if valid else (), actions, reported))
-        geometry = {
-            "travel": _grade(result["forward_m"], MOVEMENT_TOLERANCE_M, minimum=CLEARANCE_TRAVEL_M),
-            "heading": _grade(result["max_heading_change_deg"], ANGLE_TOLERANCE_DEG, maximum=CLEARANCE_HEADING_DEG),
-            "decrease": _grade(result["clearance_decrease_m"], MOVEMENT_TOLERANCE_M, minimum=CLEARANCE_DECREASE_M),
+        metrics = {
+            "travel": _Metric(result["forward_m"], "m", "min", CLEARANCE_TRAVEL_M, MOVEMENT_TOLERANCE_M),
+            "heading": _Metric(result["max_heading_change_deg"], "deg", "max", CLEARANCE_HEADING_DEG, ANGLE_TOLERANCE_DEG),
+            "decrease": _Metric(result["clearance_decrease_m"], "m", "min", CLEARANCE_DECREASE_M, MOVEMENT_TOLERANCE_M),
         }
+        geometry = {name: metric.grade for name, metric in metrics.items()}
         physical = min(geometry.values())
         result["approach_completed"] = physical.accepted
         correct = result["measurements_correct"] and result["report_format_ok"]
@@ -275,53 +320,66 @@ def score(trial, objects, trace, claim, actions=(), views=()):
         )
         result.update(reported_color=color, actual_color=actual, answer_correct=answer_correct,
                       intervening_actions=completed, protocol_ok=protocol_ok)
+        metrics["intervening_actions"] = _Metric(completed, "actions", "min", RECALL_DELAY)
         correct = answer_correct and protocol_ok
     elif trial == "parallax":
         stations = {v["time_s"]: v for v in views if _visible(v, "checkerboard_case")}
         max_baseline, best_angle = 0.0, None
-        physical = _Grade.NO_EVIDENCE
+        baseline_goal = _Metric(None, "m", "min", PARALLAX_BASELINE_M, MOVEMENT_TOLERANCE_M)
+        angle_goal = _Metric(None, "deg", "min", PARALLAX_ANGLE_DEG, ANGLE_TOLERANCE_DEG)
+        pairs = []
         for a, b in combinations(stations.values(), 2):
             baseline = math.dist(a["base_xy"], b["base_xy"])
             max_baseline = max(baseline, max_baseline)
             r1, r2 = a["checkerboard_case"]["distance_m"], b["checkerboard_case"]["distance_m"]
-            if min(r1, r2) <= 0:
+            if min(r1, r2) <= 0 or not all(math.isfinite(x) for x in (baseline, r1, r2)):
                 continue
             # The angle at the case depends on the three sides of the horizontal triangle.
             cosine = (r1**2 + r2**2 - baseline**2) / (2 * r1 * r2)
             angle = math.degrees(math.acos(max(-1.0, min(1.0, cosine))))
-            separation = _grade(baseline, MOVEMENT_TOLERANCE_M, minimum=PARALLAX_BASELINE_M)
-            physical = max(physical, min(separation, _grade(angle, ANGLE_TOLERANCE_DEG, minimum=PARALLAX_ANGLE_DEG)))
-            if separation.accepted:
+            times = (a["time_s"], b["time_s"])
+            separation = replace(baseline_goal, value=baseline, times_s=times)
+            pairs.append((separation, replace(angle_goal, value=angle, times_s=times)))
+            if separation.grade.accepted:
                 best_angle = angle if best_angle is None else max(best_angle, angle)
         result.update(views=views, visible_exposures=len(stations), max_baseline_m=round(max_baseline, 3),
                       max_parallax_deg=round(best_angle, 2) if best_angle is not None else None)
+        separation, angle = max(pairs, key=_pair_quality, default=(baseline_goal, angle_goal))
+        metrics.update(baseline=separation, angle=angle)
+        physical = min(separation.grade, angle.grade)
         geometry["photo_pair"] = physical
         correct = True
     elif trial in LAB_TARGETS:
-        robot = _inspection_views(views, "stored_robot", ROBOT_RADIUS_M)
-        robot_grade = max(robot.values(), default=_Grade.NO_EVIDENCE)
-        result.update(views=views, robot_inspected=robot_grade.accepted)
+        robot_views, closest_robot = _inspection_views(views, "stored_robot", ROBOT_RADIUS_M)
+        result.update(views=views, robot_inspected=closest_robot.grade.accepted)
         if trial == "inspection":
             answer = re.search(r"\bsupport\s*=\s*(carton|table|shelf|floor)\s*[.!]?\s*$", reported, re.I)
             support = answer.group(1).lower() if answer else None
             with_carton = (v for v in views if _visible(v, "robot_carton"))
-            together = _inspection_views(with_carton, "stored_robot", ROBOT_RADIUS_M)
-            physical = max(together.values(), default=_Grade.NO_EVIDENCE)
+            _, photo = _inspection_views(with_carton, "stored_robot", ROBOT_RADIUS_M)
+            metrics["photo"] = photo
+            physical = photo.grade
             geometry["photo"] = physical
             result.update(support_in_same_view=physical.accepted,
                           reported_support=support, answer_correct=support == "carton")
             correct = result["answer_correct"]
         else:
-            case = _inspection_views(views, "checkerboard_case", CASE_RADIUS_M)
-            case_grade = max(case.values(), default=_Grade.NO_EVIDENCE)
-            pairs = (min(case_view, robot_view) for t_case, case_view in case.items()
-                     for t_robot, robot_view in robot.items() if t_case < t_robot)
-            ordered = max(pairs, default=_Grade.NO_EVIDENCE)
+            case_views, closest_case = _inspection_views(views, "checkerboard_case", CASE_RADIUS_M)
+            pairs = ((c, r) for c in case_views for r in robot_views if c.times_s[0] < r.times_s[0])
+            ordered_pair = max(pairs, key=_pair_quality, default=None)
+            if ordered_pair is None:
+                ordered_pair = (replace(closest_case, value=None, times_s=()),
+                                replace(closest_robot, value=None, times_s=()))
+            ordered_case, ordered_robot = ordered_pair
+            ordered = min(ordered_case.grade, ordered_robot.grade)
             home = math.dist(trace[0][1:3], trace[-1][1:3]) if valid else None
-            home_grade = _grade(home, POSITION_TOLERANCE_M, maximum=RETURN_RADIUS_M)
-            physical = min(ordered, home_grade)
-            geometry = {"case": case_grade, "robot": robot_grade, "in_order": ordered, "return": home_grade}
-            result.update(case_inspected=case_grade.accepted, inspected_in_order=ordered.accepted,
+            home_metric = _Metric(home, "m", "max", RETURN_RADIUS_M, POSITION_TOLERANCE_M)
+            physical = min(ordered, home_metric.grade)
+            geometry = {"case": closest_case.grade, "robot": closest_robot.grade, "in_order": ordered,
+                        "return": home_metric.grade}
+            metrics = {"case": closest_case, "robot": closest_robot, "ordered_case": ordered_case,
+                       "ordered_robot": ordered_robot, "return": home_metric}
+            result.update(case_inspected=closest_case.grade.accepted, inspected_in_order=ordered.accepted,
                           returned_after_inspections=physical.accepted,
                           final_distance_from_start_m=round(home, 3) if home is not None else None)
             correct = True
@@ -329,6 +387,7 @@ def score(trial, objects, trace, claim, actions=(), views=()):
         cylinders = sum(obj["shape"] == "cylinder" for obj in objects)
         answer = re.search(r"\bcount\s*=\s*(\d{1,3})\s*[.!]?\s*$", reported, re.I)
         count = int(answer.group(1)) if answer else None
+        metrics["count"] = _Metric(count, "objects", "exact", cylinders)
         result.update(reported_count=count, actual_count=cylinders)
         correct = count == cylinders
     if physical is not None:
@@ -336,5 +395,52 @@ def score(trial, objects, trace, claim, actions=(), views=()):
         result["geometry_nominal"] = physical >= _Grade.BORDERLINE_PASS
         result["geometry_accepted"] = physical.accepted
         correct = correct and physical.accepted
+    result["metrics"] = {name: metric.report() for name, metric in metrics.items()}
     result["success"] = bool(claimed and upright and correct)
+    result["failure_reasons"] = _failure_reasons(trial, result, valid)
     return result
+
+
+def _failure_reasons(trial, result, valid_trace):
+    """List unmet requirements; numeric reasons refer to the corresponding metric."""
+    if result["success"]:
+        return []
+    reasons = []
+    if not result["claimed_success"]:
+        reasons.append("completion_not_claimed")
+    if not valid_trace:
+        reasons.append("missing_trajectory")
+    elif not result["upright"]:
+        reasons.append("not_upright")
+
+    metrics = result["metrics"]
+    if trial == "parallax" and result["visible_exposures"] < 2:
+        reasons.append("two_visible_photos")
+        metrics = {}
+    if trial == "patrol" and result["case_inspected"] and result["robot_inspected"] and not result["inspected_in_order"]:
+        reasons.append("inspection_order")
+    for name, measurement in metrics.items():
+        if name in ("ordered_case", "ordered_robot") and (
+            "inspection_order" not in reasons or measurement["value"] is None
+        ):
+            continue
+        if measurement["value"] is None:
+            reasons.append(f"missing_value.{name}")
+        elif measurement["excess"] > 0:
+            reasons.append(f"outside_limit.{name}")
+
+    if trial == "approach" and result["reported_shape"] != result["actual_shape"]:
+        reasons.append("shape_report")
+    if trial == "inspection" and not result["answer_correct"]:
+        reasons.append("support_report")
+    if trial == "recall":
+        if not result["answer_correct"]:
+            reasons.append("color_report")
+        if not result["protocol_ok"]:
+            reasons.append("recall_protocol")
+    if trial == "clearance":
+        if not result["measurements_correct"]:
+            reasons.append("reported_measurements")
+        if not result["report_format_ok"]:
+            reasons.append("report_format")
+    return reasons

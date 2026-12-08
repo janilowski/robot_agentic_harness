@@ -32,6 +32,7 @@ sys.exit(7)
 """, Mock(), trial="survey")
         self.assertFalse(result["evaluation"]["success"])
         self.assertTrue(result["evaluation"]["claimed_success"])
+        self.assertIn("run_error", result["evaluation"]["failure_reasons"])
         self.assertIn("7", result["error"])
 
     def test_partial_worker_message_cannot_block_past_deadline(self):
@@ -79,3 +80,6 @@ assert json.loads(sys.stdin.readline()) == {'ok':True}
         self.assertEqual(result["seed"], 99)
         self.assertIn("Could not compile", result["error"])
         self.assertFalse(result["evaluation"]["success"])
+        self.assertEqual(result["evaluation"]["failure_reasons"], ["run_error"])
+        self.assertEqual(result["trial"], "approach")
+        self.assertIn("started_at", result)

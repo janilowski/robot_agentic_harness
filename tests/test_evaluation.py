@@ -8,6 +8,20 @@ from evaluation import configure_world, score
 
 
 class EvaluationTests(unittest.TestCase):
+    def test_failure_points_to_excess_heading_or_missing_report_independently(self):
+        scans = [{"tool": "scan", "result": {"lidar_time_s": t, "ok": True,
+                  "nearest_m_per_30deg_start_forward_then_left": [value] * 12}}
+                 for t, value in ((1, 2.2), (3, 1.8))]
+        claim = {"success": True, "summary": "before=2.20 after=1.80 decrease=0.40"}
+        trace = [[1, 0, 0, 0, 1], [3, 0.6, 0, math.radians(13), 1]]
+        result = score("clearance", [], trace, claim, scans)
+        self.assertEqual(result["failure_reasons"], ["outside_limit.heading"])
+        trace[-1][3] = math.radians(11)
+        self.assertEqual(score("clearance", [], trace, claim, scans)["failure_reasons"], [])
+        incomplete = score("clearance", [], trace, {"success": False, "summary": "I stopped."}, scans)
+        self.assertCountEqual(incomplete["failure_reasons"],
+                              ["completion_not_claimed", "reported_measurements", "report_format"])
+
     def test_lab_visibility_scales_with_camera_area(self):
         target = {"pixels": 800, "distance_m": 1.0}
         view = {"time_s": 1, "frame_pixels": 512 * 288,

@@ -18,6 +18,7 @@ os.environ.update(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", ORT_DISABLE_TEL
 if sys.platform == "linux":
     os.environ.update(LP_NUM_THREADS="2", LIBGL_ALWAYS_SOFTWARE="true", DRI_NO_MSAA="1",
                       MUJOCO_GL="egl", EGL_PLATFORM="surfaceless")
+from benchmark_history import DEFAULT_DIR, run_metadata, save_run
 from evaluation import LAB_TARGETS, TRIALS, score
 from isolation import start_agent
 from planner import DEFAULT_MODEL
@@ -62,6 +63,7 @@ def viewer_callback(stack, world):
 
 
 def run_trial(mission, seed, offline, headless, trial=None, scene=None, *, frames_dir=None):
+    metadata = run_metadata() if trial else {}
     world = None
     run_frames = None
     frame_number = 0
@@ -174,15 +176,17 @@ def run_trial(mission, seed, offline, headless, trial=None, scene=None, *, frame
     if run_frames is not None:
         report["frames_dir"] = str(run_frames)
     if trial:
-        report["evaluation"] = {"success": False}
+        report.update(metadata, trial=trial)
+        report["evaluation"] = {"success": False, "metrics": {}, "failure_reasons": []}
         if world is not None:
             try:
                 report["evaluation"] = score(trial, world.objects, world.trace, finish["claim"],
                                              finish["actions"], world.camera_views)
             except Exception as exc:
                 report["error"] = report["error"] or f"Evaluation failed: {exc}"
-            if report["error"]:
-                report["evaluation"]["success"] = False
+        if report["error"]:
+            report["evaluation"]["success"] = False
+            report["evaluation"]["failure_reasons"].append("run_error")
     return report
 
 
@@ -196,6 +200,8 @@ def main():
     parser.add_argument("--offline", action="store_true", help="run a reactive no-key sensor check")
     parser.add_argument("--headless", action="store_true")
     parser.add_argument("--report", type=Path, help="save a JSON trial record after the agent exits")
+    parser.add_argument("--history-dir", type=Path, default=DEFAULT_DIR,
+                        help="directory for automatic benchmark history (default: experiments/history)")
     parser.add_argument("--frames-dir", type=Path, help="save observed camera JPEGs in a new run folder here")
     args = parser.parse_args()
     if args.scene is None:
@@ -229,15 +235,31 @@ def main():
             args.report.open("a").close()
         except OSError as exc:
             parser.error(f"--report: {exc}")
+    if trial:
+        try:
+            args.history_dir.mkdir(parents=True, exist_ok=True)
+            # Detect unwritable history before the first model call.
+            with tempfile.TemporaryFile(dir=args.history_dir):
+                pass
+        except OSError as exc:
+            parser.error(f"--history-dir: {exc}")
 
     result = run_trial(mission, seed, args.offline, args.headless, trial, args.scene, frames_dir=args.frames_dir)
-    if args.report:
-        report = json.dumps(result, indent=2, allow_nan=False)
+    write_errors = []
+    if trial:
         try:
-            args.report.write_text(report + "\n")
+            path = save_run(args.history_dir, result)
+            print(f"Benchmark history: {path}", file=sys.stderr)
         except OSError as exc:
-            print(report)
-            sys.exit(f"Could not save report to {args.report}: {exc}")
+            write_errors.append(f"Could not save benchmark history: {exc}")
+    if args.report:
+        try:
+            args.report.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
+        except OSError as exc:
+            write_errors.append(f"Could not save report to {args.report}: {exc}")
+    if write_errors:
+        print(json.dumps(result, indent=2, allow_nan=False))
+        sys.exit("\n".join(write_errors))
     print(json.dumps({k: v for k, v in result.items() if k != "actions"}, indent=2))
     if result["error"]:
         sys.exit(1)

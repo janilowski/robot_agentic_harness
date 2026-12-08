@@ -17,6 +17,20 @@ Set `OPENAI_API_KEY` in your shell or in the ignored `.env` file. The default mo
 
 The paired live pilot used four held-out rooms. Both models gave the correct cylinder count in both survey rooms. Only one of the four approaches ended within the requested metre. [Pilot results and action records](experiments/README.md)
 
+### Benchmark history
+
+The CLI saves each scored run, including failed attempts, as a separate JSON file under `experiments/history/`. Use `--history-dir PATH` to choose another directory. `--report` still writes an optional additional copy. Each history record includes the start time in UTC, trial, scene, seed, model or offline mode, Git commit when available, and a SHA-256 digest of the local source, dependency lock and simulation assets. The digest distinguishes uncommitted versions at the same commit.
+
+Compare successive attempts for the same trial, seed and model (use `--mode offline` for the reactive sensor check):
+
+```bash
+python benchmark_history.py parallax --seed 2 --mode gpt-6-luna
+```
+
+In the tab-separated output, `value` is the recorded measurement and `deviation` is the difference from the nominal goal. Positive means the goal was missed. For an exact count it is the absolute error. `excess` is the amount outside the allowed tolerance. For example, a 13° heading change with a 10° maximum and 2° tolerance records a 3° deviation, a 1° excess and the reason `outside_limit.heading`. A missing measurement is stored as `null`. `change_in_deviation` compares with the previous available measurement for the same scene, criterion, unit, direction, goal and tolerance. Negative change means closer to satisfying the requirement or further inside it.
+
+The JSON retains the exposure times used for photo measurements. For parallax, the recorded angle and baseline come from the same pair. Among pairs with the same grade, the scorer picks the one with the smallest worst deviation relative to its tolerance. Report errors, missing evidence and the model’s completion claim appear separately in `evaluation.failure_reasons`.
+
 ### Visual recall
 
 In `--trial recall`, the robot starts facing the nearest colored object. It looks once, completes at least seven actions without the camera, then reports the object's color. The report records color accuracy (`answer_correct`), adherence to the task (`protocol_ok`) and the model's own claim (`claimed_success`).

@@ -71,3 +71,9 @@ Są to tolerancje użytkowe dla tej symulacji. W każdej nowej misji robot otrzy
 Ponownie oceniłem 74 archiwalne próby z co najmniej jedną decyzją modelu. Spośród 57 prób z warunkami geometrycznymi **6 spełniło je nominalnie, a 10 po uwzględnieniu marginesów**. Dwa dodatkowe zaliczenia geometrii to `clearance` (0,473 m ruchu oraz spadek prześwitu o 0,27 m). Dwa kolejne to podejścia Luny i Sola z wcześniejszego pilota na 1,040 m i 1,097 m. W próbach `clearance` raporty nie spełniały wymagań, a w obu podejściach model zadeklarował nieukończenie misji. Stąd ta sama końcowa liczba zaliczeń. Oceniono oryginalne decyzje, bez ponownego wywoływania modeli. [Oceny wszystkich 57 przejazdów ze wskazaniem oryginalnego zapisu](geometry-scores.jsonl)
 
 W przywołanym patrolu z trzecim seedem stary sędzia już zaliczył zdjęcie z 2,23 m. Zdjęcia z widocznym drugim robotem zabrakło, a końcowa pozycja była 0,65 m od startu przy akceptowanym maksimum 0,60 m. [Oryginalny przebieg, seria `concise`](sensor-missions.jsonl)
+
+## Odchylenia w kolejnych przebiegach
+
+W próbie `parallax` Luny z drugiego seeda (seria `concise`) zdjęcia z 1,0 s i 6,8 s dzieliło 1,198 m. Kąt wyniósł **12,43° przy celu 20° i tolerancji 2°**. Zabrakło **7,57° do celu i 5,57° do zaliczenia**. Luna zgłosiła również nieukończenie misji. To dwa osobne powody widoczne po przeliczeniu zapisanego przebiegu. [Dane źródłowe](sensor-missions.jsonl)
+
+Nowe raporty przechowują takie różnice razem z czasem uruchomienia i wersją kodu. Starsze archiwa można przeliczyć, ale brakuje w nich daty UTC i rewizji wykonania. [Odczyt historii](../README.md#benchmark-history)

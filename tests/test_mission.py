@@ -57,6 +57,32 @@ class MissionTests(unittest.TestCase):
                 self.assertTrue(failure.exception.code)
                 self.assertEqual(json.loads(out.getvalue()), result)
 
+    def test_scored_cli_archives_failed_run_without_explicit_report(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            argv = ["demo.py", "--offline", "--headless", "--trial", "approach", "--history-dir", tmp]
+            with patch("sys.argv", argv), patch("demo.World", side_effect=RuntimeError("test startup failure")), \
+                    patch("sys.stdout"), patch("sys.stderr"), self.assertRaises(SystemExit):
+                main()
+            paths = list(Path(tmp).glob("*.json"))
+            self.assertEqual(len(paths), 1)
+            run = json.loads(paths[0].read_text())
+            self.assertEqual(run["trial"], "approach")
+            self.assertEqual(run["evaluation"]["failure_reasons"], ["run_error"])
+            self.assertIn("test startup failure", run["error"])
+            self.assertIn("source_sha256", run)
+
+    def test_history_write_failure_preserves_requested_report(self):
+        result = {"error": None, "actions": [{"tool": "observe"}], "evaluation": {"success": False}}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "explicit.json"
+            argv = ["demo.py", "--offline", "--trial", "survey", "--history-dir", tmp, "--report", str(path)]
+            with patch("sys.argv", argv), patch("demo.run_trial", return_value=result), \
+                    patch("demo.save_run", side_effect=OSError("disk full")), patch("sys.stdout", new_callable=StringIO) as out:
+                with self.assertRaisesRegex(SystemExit, "Could not save benchmark history"):
+                    main()
+            self.assertEqual(json.loads(path.read_text()), result)
+            self.assertEqual(json.loads(out.getvalue()), result)
+
     @patch.dict(os.environ, {"OPENAI_API_KEY": "test-key", "MJPYTHON_BIN": "mjpython"})
     def test_university_cli_defaults_to_exploration(self):
         with patch("sys.argv", ["demo.py", "--scene", "university", "--seed", "31"]), \
@@ -75,9 +101,11 @@ class MissionTests(unittest.TestCase):
 
     @patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"})
     def test_lab_trial_selects_university_and_rejects_an_explicit_arena(self):
-        with patch("sys.argv", ["demo.py", "--trial", "patrol", "--headless"]), \
-                patch("demo.run_trial", return_value={"error": None}) as run, patch("builtins.print"):
-            main()
+        with tempfile.TemporaryDirectory() as tmp:
+            argv = ["demo.py", "--trial", "patrol", "--headless", "--history-dir", tmp]
+            with patch("sys.argv", argv), patch("demo.run_trial", return_value={"error": None}) as run, \
+                    patch("demo.save_run"), patch("builtins.print"):
+                main()
         self.assertEqual(run.call_args.args[-2:], ("patrol", "university"))
         with patch("demo.start_agent") as start:
             report = run_trial("Inspect.", 1, offline=False, headless=True, trial="inspection", scene="arena")
