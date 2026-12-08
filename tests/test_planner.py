@@ -82,7 +82,9 @@ class PlannerTests(unittest.TestCase):
         ranges = [1.23] * 12
         depth = [[1.0, 2.0, 3.0], [1.1, None, 2.1], [0.9, 0.87, 0.76]]
         scan = {"lidar_time_s": 1.1, "gyro_heading_change_deg": 8, "nearest_m_per_30deg_start_forward_then_left": ranges}
-        camera = {"camera_time_s": 2.2, "gyro_heading_change_deg": 9,
+        pose = {"from_s": 0.98, "time_s": 2.18, "forward_m": 0.4, "left_m": 0.1,
+                "contact_spread_m": 0.02, "unobserved_s": 0.0}
+        camera = {"camera_time_s": 2.2, "gyro_heading_change_deg": 9, "odometry_since_start": pose,
                   "stereo_depth_m_top_to_bottom_left_to_right": depth, "valid_depth_fraction": 0.329}
         self.skill("scan", note="First decision.")
         self.skill("scan", note="Check again.")
@@ -97,7 +99,7 @@ class PlannerTests(unittest.TestCase):
             {"ok": True, **scan, "lidar_time_s": 0.7},
             {"ok": True, **scan}, {"ok": True, **camera, "image_jpeg": b"first"},
             {"ok": True, "estimated_turn_deg": 37.5}, {"ok": False, "error": "No scan."},
-            {"ok": False, "error": "Low clearance.", "drive_time_s": 0.4},
+            {"ok": False, "error": "Low clearance.", "drive_time_s": 0.4, "odometry_this_walk": pose},
             *[{"ok": True}] * 6,
         ])
         run_mission("Find the robot.", dispatch, self.client)
@@ -107,15 +109,40 @@ class PlannerTests(unittest.TestCase):
         memory = json.loads(final.splitlines()[-1])
         for tool, step, reading in (("scan", 2, scan), ("observe", 3, camera)):
             expected = {"step": step, **reading}
+            expected["gyro_heading_since_start_deg"] = expected.pop("gyro_heading_change_deg")
             self.assertEqual(memory["latest_readings"][tool], expected)
         self.assertEqual(len(memory["actions"]), 11)
         self.assertEqual(memory["actions"][0]["note"], "First decision.")
-        self.assertEqual(memory["actions"][3]["estimated_turn_deg"], 37.5)
+        self.assertEqual(memory["actions"][3]["gyro_turn_this_action_deg"], 37.5)
         self.assertEqual(memory["actions"][5]["args"], {"speed_m_s": 0.3, "seconds": 2})
         self.assertEqual(memory["actions"][5]["drive_time_s"], 0.4)
+        self.assertEqual(memory["actions"][5]["odometry_this_walk"], pose)
+        self.assertEqual(memory["actions"][2]["odometry_since_start"], pose)
         self.assertFalse(memory["actions"][5]["ok"])
         self.assertIn("Low clearance.", memory["actions"][5]["error"])
         self.assertNotIn("base64", json.dumps(self.creates[-1]["input"]))
+
+    def test_return_turn_has_distinct_command_and_mission_angles(self):
+        self.skill("turn", degrees=-90, note="")
+        self.skill("turn", degrees=90, note="")
+        self.skill("scan", note="")
+        self.skill("complete_mission", success=True, summary="Returned to initial heading.")
+        dispatch = Mock(side_effect=[
+            {"ok": True, "estimated_turn_deg": -87.9, "gyro_heading_change_deg": -87.9, "gyro_angle_time_s": 5.8},
+            {"ok": True, "estimated_turn_deg": 87.6, "gyro_heading_change_deg": -0.2, "gyro_angle_time_s": 10.9},
+            {"ok": True}, {"ok": True},
+        ])
+        record = Mock()
+        run_mission("Turn right then left.", dispatch, self.client, record=record)
+        feedback = json.loads(self.creates[2]["input"][-1]["output"][0]["text"])
+        memory = json.loads(self.creates[3]["input"][0]["content"].splitlines()[-1])
+        for result in (feedback, memory["actions"][1]):
+            self.assertEqual(result["gyro_turn_this_action_deg"], 87.6)
+            self.assertEqual(result["gyro_heading_since_start_deg"], -0.2)
+            self.assertEqual(result["gyro_angle_time_s"], 10.9)
+            self.assertNotIn("estimated_turn_deg", result)
+            self.assertNotIn("gyro_heading_change_deg", result)
+        self.assertEqual(record.call_args_list[1].args[2]["estimated_turn_deg"], 87.6)
 
     def test_worker_report_keeps_model_note_and_camera_digest(self):
         self.skill("observe", note="Checking the support.")

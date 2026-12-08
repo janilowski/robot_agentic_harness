@@ -1,8 +1,10 @@
+import math
 import unittest
 
 import numpy as np
 
 from locomotion import GRAVITY_M_S2, PERIOD, REST, Locomotion
+from skills import Skills
 
 
 class LocomotionTests(unittest.TestCase):
@@ -30,6 +32,18 @@ class LocomotionTests(unittest.TestCase):
             self.controller.targets(self.packet, (0, 0, 0))
         self.assertAlmostEqual(self.controller.yaw, 0.75)
         np.testing.assert_array_equal(self.controller.gravity, [0, 0, -1])
+
+    def test_reported_angle_uses_its_imu_sample_time(self):
+        # A known yaw rate starts after the one-second settling period.
+        def exchange(channel, argument):
+            if channel == "step":
+                t = round(self.packet["time_s"] + PERIOD, 4)
+                self.packet = {**self.packet, "time_s": t, "gyro_rad_s": [0, 0, float(t > 1)]}
+            return self.packet
+
+        result = Skills(exchange).stop()
+        angle = math.radians(result["gyro_heading_change_deg"])
+        self.assertAlmostEqual(angle, result["gyro_angle_time_s"] - 1, delta=0.001)
 
     def test_stationary_accelerometer_corrects_tilt(self):
         gravity = np.array([0.3, 0.0, -np.sqrt(1 - 0.3**2)])

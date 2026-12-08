@@ -11,7 +11,7 @@ import sysconfig
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
-AGENT_FILES = ("agent.py", "skills.py", "planner.py", "locomotion.py")
+AGENT_FILES = ("agent.py", "skills.py", "planner.py", "locomotion.py", "odometry.py")
 
 
 def _linux_command(venv):
