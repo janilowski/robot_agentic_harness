@@ -201,9 +201,21 @@ def main():
     seed = args.seed
     if seed is None:
         seed = 42 if args.offline else secrets.randbits(63)
+    if args.report:
+        try:
+            # Check writability before spending tokens without truncating the previous report.
+            args.report.open("a").close()
+        except OSError as exc:
+            parser.error(f"--report: {exc}")
+
     result = run_trial(mission, seed, args.offline, args.headless, trial, args.scene)
     if args.report:
-        args.report.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
+        report = json.dumps(result, indent=2, allow_nan=False)
+        try:
+            args.report.write_text(report + "\n")
+        except OSError as exc:
+            print(report)
+            sys.exit(f"Could not save report to {args.report}: {exc}")
     print(json.dumps({k: v for k, v in result.items() if k != "actions"}, indent=2))
     if result["error"]:
         sys.exit(1)
