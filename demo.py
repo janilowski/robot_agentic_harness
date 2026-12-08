@@ -11,10 +11,11 @@ import time
 from contextlib import ExitStack
 from pathlib import Path
 
-# Configure the software renderer before either OpenGL binding initializes.
-os.environ.update(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", LP_NUM_THREADS="2",
-                  LIBGL_ALWAYS_SOFTWARE="true", DRI_NO_MSAA="1", MUJOCO_GL="egl",
-                  EGL_PLATFORM="surfaceless", ORT_DISABLE_TELEMETRY="1")
+# Linux uses software EGL. MuJoCo selects native CGL on macOS.
+os.environ.update(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", ORT_DISABLE_TELEMETRY="1")
+if sys.platform == "linux":
+    os.environ.update(LP_NUM_THREADS="2", LIBGL_ALWAYS_SOFTWARE="true", DRI_NO_MSAA="1",
+                      MUJOCO_GL="egl", EGL_PLATFORM="surfaceless")
 from evaluation import TRIALS, score
 from isolation import start_agent
 from world import ARENA, PERIOD, SCENES, World
@@ -27,13 +28,16 @@ def viewer_callback(stack, world):
     import glfw
     import mujoco.viewer
 
-    if not glfw.init():
-        raise RuntimeError("The viewer needs a desktop display. Use --headless here.")
-    glfw.window_hint(glfw.SCALE_FRAMEBUFFER, glfw.FALSE)
+    if sys.platform != "darwin":
+        if not glfw.init():
+            raise RuntimeError("The viewer needs a desktop display. Use --headless here.")
+        glfw.window_hint(glfw.SCALE_FRAMEBUFFER, glfw.FALSE)
     existing = set(threading.enumerate())
     viewer = mujoco.viewer.launch_passive(world.model, world.data, show_left_ui=False, show_right_ui=False)
-    for thread in set(threading.enumerate()) - existing:
-        stack.callback(thread.join)
+    if sys.platform != "darwin":
+        # mjpython runs the viewer on Cocoa's native main thread.
+        for thread in set(threading.enumerate()) - existing:
+            stack.callback(thread.join)
     stack.enter_context(viewer)
     with viewer.lock():
         viewer.cam.type = mujoco.mjtCamera.mjCAMERA_TRACKING
@@ -64,7 +68,7 @@ def run_trial(mission, seed, offline, headless, trial=None, scene=ARENA):
                 raise ValueError("The scored benchmarks require --scene arena.")
             world = World(seed, scene)
             stack.callback(world.close)
-            worker = start_agent(offline)
+            worker = stack.enter_context(start_agent(offline))
 
             def close_worker():
                 try:
@@ -180,6 +184,12 @@ def main():
         parser.error("--offline runs an instrument check. Supply a mission in live mode.")
     if args.mission is not None and (not args.mission.strip() or len(args.mission) > 2000):
         parser.error("Use a nonempty mission of at most 2,000 characters.")
+
+    # mjpython hosts Cocoa on the main thread and sets MJPYTHON_BIN on entry.
+    if sys.platform == "darwin" and not args.headless and not os.getenv("MJPYTHON_BIN"):
+        launcher = Path(sys.executable).with_name("mjpython")
+        os.execv(launcher, [str(launcher), *sys.argv])
+
     trial = args.trial
     if not args.offline and args.scene == ARENA and args.mission is None and trial is None:
         trial = "approach"

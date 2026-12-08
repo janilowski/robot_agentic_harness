@@ -2,9 +2,9 @@
 
 A multimodal model operates a simulated Unitree Go2 through its onboard instruments. It chooses when to look, scan, walk, turn, stop or finish. MuJoCo simulates the leg motors, floor contacts and room. The default arena randomizes the layout, initial heading and sensor noise. The university scene reproduces a fixed robotics lab.
 
-## Run on Fedora x86-64
+## Run on Apple Silicon or Fedora x86-64
 
-Requires `uv`, Bubblewrap (`bwrap`), working user namespaces, and Mesa software EGL. The interactive viewer also needs a desktop session. The included Menagerie meshes and ONNX weights run on CPU.
+Install `uv` and use native arm64 Python on macOS 14 or later. MuJoCo uses Apple's graphics stack and launches the interactive viewer through its bundled `mjpython`. On Fedora x86-64, install `uv`, Bubblewrap (`bwrap`) and Mesa software EGL, and enable user namespaces. The interactive viewer needs a desktop session.
 
 ```bash
 uv sync --locked --python 3.12
@@ -36,7 +36,7 @@ The reconstruction uses `IMG_0453` through `IMG_0460`. Assuming 600 mm ceiling t
 
 ## Information boundary
 
-The host runs the physics, simulated instruments and spectator viewer. It starts the agent in a separate Bubblewrap process with a private filesystem view, PID namespace and temporary directory. The agent can read its own code, public Python runtime and policy weights. The scene, seed, evaluator, desktop sockets, host memory, simulator bindings and evaluation files are outside that view. No simulator service listens on the network. The worker uses its network connection for the OpenAI API and communicates with the simulator over two anonymous pipes. Failure to start Bubblewrap aborts the run.
+The host runs the physics, instruments and viewer. On Linux, Bubblewrap gives the worker a separate filesystem view and PID namespace. On macOS, the built-in `sandbox-exec` runs the worker in a private working directory with an allowlist for its Python runtime, agent code and policy weights. Both launchers isolate the scene and evaluator, filter inherited credentials and communicate with the simulator over two anonymous pipes. Live missions use the network for the OpenAI API. A sandbox startup failure aborts the run.
 
 The pipe accepts instrument reads and twelve bounded joint position targets. A simulated motor servo reads noisy encoders and applies torque at 500 Hz. The existing ONNX policy runs at 50 Hz inside the isolated process. Its previous inputs from MuJoCo’s exact angular velocity and rotation matrix are replaced by noisy gyroscope readings and a gravity direction estimated from accelerometer and gyro measurements. Relative yaw integrates the gyroscope and can drift. Walking tools report commanded duration, loads, and clearance failures. They have no global XY estimate or map.
 
@@ -59,6 +59,8 @@ The virtual optics use fixed pinholes. The LiDAR omits spinning-scan distortion,
 ## Bounds and validation
 
 Each episode allows 75 simulated seconds, a 480-second worker communication deadline, 16 model decisions, 384 output tokens per decision and eight low-detail images. Up to 16 SDK counting requests enforce a cumulative limit of 48,000 input tokens before generation. SDK retries are disabled. Each instrument retains only its latest bounded sample. The native viewer shows each motion as it happens. Physics pauses while the model deliberates.
+
+On macOS, run `uv run --locked python -m unittest discover -s tests -v`. On Fedora, select software EGL before starting the tests:
 
 ```bash
 MUJOCO_GL=egl EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=true LP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 uv run --locked python -m unittest discover -s tests -v
