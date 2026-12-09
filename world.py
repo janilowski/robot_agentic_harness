@@ -6,7 +6,7 @@ from pathlib import Path
 import mujoco as mj
 import numpy as np
 
-from evaluation import configure_world
+from evaluation import LAB_TARGETS, configure_world, recall_target
 from locomotion import KP, KD, LEGS, MAX_TORQUE, PERIOD, REST
 from rig import Rig, configure_rig
 
@@ -17,7 +17,7 @@ SCENES = {ARENA: "scene.xml", "university": "university.xml"}
 
 
 class World:
-    def __init__(self, seed, scene=ARENA):
+    def __init__(self, seed, scene=ARENA, trial=None):
         layout, noise = np.random.SeedSequence(seed).spawn(2)
         rng = np.random.default_rng(layout)
         spec = mj.MjSpec.from_file(str(ROOT / SCENES[scene]))
@@ -34,11 +34,16 @@ class World:
         self._substeps = round(PERIOD / model.opt.timestep)
         d.qpos[2] = 0.4
         if scene == ARENA:
-            yaw = rng.uniform(-math.pi, math.pi)
+            if trial == "recall":
+                x, y = recall_target(self.objects)["xy"]
+                yaw = math.atan2(y, x)
+            else:
+                yaw = rng.uniform(-math.pi, math.pi)
             d.qpos[3:7] = [math.cos(yaw / 2), 0, 0, math.sin(yaw / 2)]
         d.qpos[model.jnt_qposadr[ids]] = REST
         mj.mj_forward(model, d)
-        self._rig = Rig(model, d, int(noise.generate_state(1)[0]))
+        self._rig = Rig(model, d, int(noise.generate_state(1)[0]), tracked_bodies=LAB_TARGETS.get(trial, ()))
+        self.camera_views = []
         self.trace = []
         self._record()
         self.ticks = 0
@@ -53,7 +58,11 @@ class World:
             return self._step(argument)
         if argument is not None:
             raise ValueError("This sensor takes no arguments.")
-        return self._rig.read(channel)
+        packet = self._rig.read(channel)
+        if channel == "stereo" and self._rig.frame_evidence:
+            self.camera_views.append({"time_s": packet["time_s"], "frame_pixels": packet["width"] * packet["height"],
+                                      **self._rig.frame_evidence})
+        return packet
 
     def _step(self, argument):
         if self.ticks >= round(MAX_SECONDS / PERIOD):

@@ -6,6 +6,7 @@ import math
 import numpy as np
 
 from locomotion import Locomotion, PERIOD
+from odometry import Odometry
 
 STOP_SECONDS = 0.6
 CLEARANCE_M = 0.65
@@ -15,21 +16,27 @@ class Skills:
     def __init__(self, exchange):
         self._exchange = exchange
         self._policy = Locomotion()
+        self._odometry = Odometry()
         self._packet = exchange("proprio", None)
         self.claim = None
         # The controller settles using its own instruments before accepting a mission.
         for _ in range(round(1 / PERIOD)):
             self._tick(0, 0)
         self._initial_yaw = self._policy.yaw
+        self._origin = self._odometry.reading(self._initial_yaw)
 
     def _tick(self, forward, turn):
         target = self._policy.targets(self._packet, (forward, 0, turn))
+        self._gyro_time_s = self._packet["time_s"]
+        self._odometry.update(self._packet, self._policy.gravity, self._policy.yaw)
         self._packet = self._exchange("step", target)
 
     def _state(self):
         p = self._packet
         return {
             "time_s": p["time_s"],
+            "gyro_angle_time_s": self._gyro_time_s,
+            "odometry_since_start": self._odometry.reading(self._policy.yaw).since(self._origin),
             "gyro_heading_change_deg": round(math.degrees(self._policy.yaw - self._initial_yaw), 1),
             "gyro_rad_s": [round(x, 2) for x in p["gyro_rad_s"]],
             "accel_m_s2": [round(x, 2) for x in p["accel_m_s2"]],
@@ -71,6 +78,7 @@ class Skills:
         if not 0.1 <= speed_m_s <= 0.65 or not 0.2 <= seconds <= 4:
             raise ValueError("Walk request outside speed or duration limits.")
         start = self._packet["time_s"]
+        origin = self._odometry.reading(self._policy.yaw)
         reason = None
         for tick in range(round(seconds / PERIOD)):
             if tick % 5 == 0:  # Refresh the guard at the 10 Hz lidar rate.
@@ -85,7 +93,8 @@ class Skills:
         moving = self._packet["time_s"] - start
         result = self.stop()
         result.update(ok=reason is None, drive_time_s=round(moving, 2),
-                      uncertainty="Elapsed drive time is measured; translation is unmeasured.")
+                      odometry_this_walk=self._odometry.reading(self._policy.yaw).since(origin),
+                      uncertainty="Foot disagreement excludes common slip and gyro drift.")
         if reason:
             result["error"] = reason
         return result

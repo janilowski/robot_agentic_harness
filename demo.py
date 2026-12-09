@@ -1,11 +1,13 @@
 """Operate a sensor-only Go2 agent in an isolated simulated room."""
 
 import argparse
+import base64
 import json
 import os
 import secrets
 import selectors
 import sys
+import tempfile
 import threading
 import time
 from contextlib import ExitStack
@@ -16,8 +18,10 @@ os.environ.update(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", ORT_DISABLE_TEL
 if sys.platform == "linux":
     os.environ.update(LP_NUM_THREADS="2", LIBGL_ALWAYS_SOFTWARE="true", DRI_NO_MSAA="1",
                       MUJOCO_GL="egl", EGL_PLATFORM="surfaceless")
-from evaluation import TRIALS, score
+from benchmark_history import DEFAULT_DIR, run_metadata, save_run
+from evaluation import LAB_TARGETS, TRIALS, score
 from isolation import start_agent
+from planner import DEFAULT_MODEL
 from world import ARENA, PERIOD, SCENES, World
 
 MAX_MESSAGES = 9000
@@ -58,15 +62,25 @@ def viewer_callback(stack, world):
     return sync
 
 
-def run_trial(mission, seed, offline, headless, trial=None, scene=ARENA):
+def run_trial(mission, seed, offline, headless, trial=None, scene=None, *, frames_dir=None):
+    metadata = run_metadata() if trial else {}
     world = None
+    run_frames = None
+    frame_number = 0
     finish = {"claim": None, "actions": [], "usage": {}, "error": "Agent exited without a report."}
     deadline = time.monotonic() + WALL_TIMEOUT_S
     try:
         with ExitStack() as stack:
-            if trial and scene != ARENA:
-                raise ValueError("The scored benchmarks require --scene arena.")
-            world = World(seed, scene)
+            required_scene = "university" if trial in LAB_TARGETS else ARENA
+            if scene is None:
+                scene = required_scene
+            if trial and scene != required_scene:
+                raise ValueError(f"This benchmark requires --scene {required_scene}.")
+            if frames_dir is not None:
+                # Give each run its own folder, including repeated runs with the same seed.
+                frames_dir.mkdir(parents=True, exist_ok=True)
+                run_frames = Path(tempfile.mkdtemp(prefix="run-", dir=frames_dir))
+            world = World(seed, scene, trial)
             stack.callback(world.close)
             worker = stack.enter_context(start_agent(offline))
 
@@ -142,6 +156,10 @@ def run_trial(mission, seed, offline, headless, trial=None, scene=ARENA):
                 except ValueError:
                     # Driver errors may contain private scene paths or object names.
                     reply = {"fault": "Instrument request failed or exceeded its limits."}
+                if run_frames is not None and channel == "stereo" and "left_jpeg" in reply:
+                    frame_number += 1
+                    frame = run_frames / f"{frame_number:03d}-{reply['time_s']:.3f}s.jpg"
+                    frame.write_bytes(base64.b64decode(reply["left_jpeg"], validate=True))
                 send(reply)
                 if channel == "step" and not headless and world.ticks >= round(1 / PERIOD):
                     if show_step is None:
@@ -153,17 +171,22 @@ def run_trial(mission, seed, offline, headless, trial=None, scene=ARENA):
         # Only the supervisor sees failures from constructing or operating the world.
         finish["error"] = f"{type(exc).__name__}: {exc}"
 
-    report = {"scene": scene, "seed": seed, "mode": "offline" if offline else os.getenv("OPENAI_MODEL", "gpt-6.2-sol"),
+    report = {"scene": scene, "seed": seed, "mode": "offline" if offline else os.getenv("OPENAI_MODEL", DEFAULT_MODEL),
               "mission": mission, "sim_seconds": round(world.data.time, 3) if world is not None else 0.0, **finish}
+    if run_frames is not None:
+        report["frames_dir"] = str(run_frames)
     if trial:
-        report["evaluation"] = {"success": False}
+        report.update(metadata, trial=trial)
+        report["evaluation"] = {"success": False, "metrics": {}, "failure_reasons": []}
         if world is not None:
             try:
-                report["evaluation"] = score(trial, world.objects, world.trace, finish["claim"])
+                report["evaluation"] = score(trial, world.objects, world.trace, finish["claim"],
+                                             finish["actions"], world.camera_views)
             except Exception as exc:
                 report["error"] = report["error"] or f"Evaluation failed: {exc}"
-            if report["error"]:
-                report["evaluation"]["success"] = False
+        if report["error"]:
+            report["evaluation"]["success"] = False
+            report["evaluation"]["failure_reasons"].append("run_error")
     return report
 
 
@@ -172,12 +195,17 @@ def main():
     source = parser.add_mutually_exclusive_group()
     source.add_argument("mission", nargs="?", help="free-form natural-language mission")
     source.add_argument("--trial", choices=TRIALS, help="independently scored benchmark")
-    parser.add_argument("--scene", choices=SCENES, default=ARENA, help="simulation room (default: arena)")
+    parser.add_argument("--scene", choices=SCENES, help="simulation room (defaults to the trial's room)")
     parser.add_argument("--seed", type=int, help="replay a private layout and sensor noise")
     parser.add_argument("--offline", action="store_true", help="run a reactive no-key sensor check")
     parser.add_argument("--headless", action="store_true")
     parser.add_argument("--report", type=Path, help="save a JSON trial record after the agent exits")
+    parser.add_argument("--history-dir", type=Path, default=DEFAULT_DIR,
+                        help="directory for automatic benchmark history (default: experiments/history)")
+    parser.add_argument("--frames-dir", type=Path, help="save observed camera JPEGs in a new run folder here")
     args = parser.parse_args()
+    if args.scene is None:
+        args.scene = "university" if args.trial in LAB_TARGETS else ARENA
     if not args.offline and not os.getenv("OPENAI_API_KEY"):
         parser.error("Use uv run --env-file .env demo.py or set OPENAI_API_KEY.")
     if args.seed is not None and args.seed < 0:
@@ -207,15 +235,31 @@ def main():
             args.report.open("a").close()
         except OSError as exc:
             parser.error(f"--report: {exc}")
-
-    result = run_trial(mission, seed, args.offline, args.headless, trial, args.scene)
-    if args.report:
-        report = json.dumps(result, indent=2, allow_nan=False)
+    if trial:
         try:
-            args.report.write_text(report + "\n")
+            args.history_dir.mkdir(parents=True, exist_ok=True)
+            # Detect unwritable history before the first model call.
+            with tempfile.TemporaryFile(dir=args.history_dir):
+                pass
         except OSError as exc:
-            print(report)
-            sys.exit(f"Could not save report to {args.report}: {exc}")
+            parser.error(f"--history-dir: {exc}")
+
+    result = run_trial(mission, seed, args.offline, args.headless, trial, args.scene, frames_dir=args.frames_dir)
+    write_errors = []
+    if trial:
+        try:
+            path = save_run(args.history_dir, result)
+            print(f"Benchmark history: {path}", file=sys.stderr)
+        except OSError as exc:
+            write_errors.append(f"Could not save benchmark history: {exc}")
+    if args.report:
+        try:
+            args.report.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
+        except OSError as exc:
+            write_errors.append(f"Could not save report to {args.report}: {exc}")
+    if write_errors:
+        print(json.dumps(result, indent=2, allow_nan=False))
+        sys.exit("\n".join(write_errors))
     print(json.dumps({k: v for k, v in result.items() if k != "actions"}, indent=2))
     if result["error"]:
         sys.exit(1)

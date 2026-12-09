@@ -1,4 +1,5 @@
 import base64
+import json
 import unittest
 from pathlib import Path
 
@@ -6,10 +7,56 @@ import cv2
 import mujoco as mj
 import numpy as np
 
-from rig import AZIMUTH_STEP_DEG, ELEVATION_DEG, HEIGHT, MAX_PACKET_BYTES, WIDTH, Rig, configure_rig
+from rig import AZIMUTH_STEP_DEG, ELEVATION_DEG, MAX_PACKET_BYTES, STEREO_HZ, Rig, configure_rig
 
 
 class SensorTests(unittest.TestCase):
+    def test_private_visibility_follows_the_cached_left_frame(self):
+        spec = mj.MjSpec.from_file(str(Path(__file__).resolve().parents[1] / "scene.xml"))
+        configure_rig(spec)
+        # The nearer box completely hides the smaller one from the robot.
+        for name, x, size in (("near", 1.0, 0.3), ("hidden", 2.0, 0.1)):
+            body = spec.worldbody.add_body(name=name, pos=[x, 0, 0.4])
+            body.add_geom(type=mj.mjtGeom.mjGEOM_BOX, size=[size] * 3)
+        model = spec.compile()
+        data = mj.MjData(model)
+        mj.mj_forward(model, data)
+        rig = Rig(model, data, tracked_bodies=("near", "hidden"))
+        self.addCleanup(rig.close)
+        frame = rig.read("stereo")
+        evidence = rig.frame_evidence
+        self.assertGreater(evidence["near"]["pixels"], 0)
+        self.assertEqual(evidence["hidden"], {"pixels": 0, "distance_m": 2.0})
+
+        plain = Rig(model, data)
+        self.addCleanup(plain.close)
+        self.assertEqual(frame, plain.read("stereo"))
+        self.assertEqual(plain.frame_evidence, {})
+
+        # Turn away between exposures; the evidence must age with the RGB packet.
+        data.qpos[3:7] = [0, 0, 0, 1]
+        mj.mj_forward(model, data)
+        self.assertIs(rig.read("stereo"), frame)
+        self.assertIs(rig.frame_evidence, evidence)
+        data.time += 1 / STEREO_HZ
+        self.assertGreater(rig.read("stereo")["time_s"], frame["time_s"])
+        self.assertEqual(rig.frame_evidence["near"]["pixels"], 0)
+
+    def test_lidar_returns_the_desk_in_front_of_the_lab_wall(self):
+        spec = mj.MjSpec.from_file(str(Path(__file__).resolve().parents[1] / "university.xml"))
+        configure_rig(spec)
+        model = spec.compile()
+        data = mj.MjData(model)
+        data.qpos[2] = 0.28
+        mj.mj_forward(model, data)
+        rig = Rig(model, data, seed=42)
+        self.addCleanup(rig.close)
+
+        # This beam meets the desktop's front edge at 2.24 m, with the wall at 3.02 m.
+        scan = rig.read("lidar")
+        ring = scan["elevation_deg"].index(7.5)
+        self.assertAlmostEqual(scan["ranges_m"][ring][350 // AZIMUTH_STEP_DEG], 2.24, delta=0.07)
+
     def test_onboard_measurements_against_calibration_wall(self):
         spec = mj.MjSpec.from_file(str(Path(__file__).resolve().parents[1] / "scene.xml"))
         configure_rig(spec)
@@ -39,9 +86,12 @@ class SensorTests(unittest.TestCase):
         self.assertAlmostEqual(horizontal[0], 1.58, delta=0.07)
 
         stereo = rig.read("stereo")
+        self.assertEqual((stereo["width"], stereo["height"]), (512, 288))
+        self.assertAlmostEqual(stereo["focal_px"], 205.65, places=2)
+        self.assertLessEqual(len(json.dumps(stereo).encode()), MAX_PACKET_BYTES)
         for side in ("left_jpeg", "right_jpeg"):
             jpeg = np.frombuffer(base64.b64decode(stereo[side]), dtype=np.uint8)
-            self.assertEqual(cv2.imdecode(jpeg, cv2.IMREAD_COLOR).shape, (HEIGHT, WIDTH, 3))
+            self.assertEqual(cv2.imdecode(jpeg, cv2.IMREAD_COLOR).shape, (288, 512, 3))
         self.assertNotEqual(stereo["left_jpeg"], stereo["right_jpeg"])
         self.assertGreater(stereo["depth_valid_fraction"], 0.1)
         # Camera is 25.5 cm ahead of the lidar on the body.
@@ -50,6 +100,12 @@ class SensorTests(unittest.TestCase):
         self.assertIs(rig.read("stereo"), stereo)
         self.assertIs(rig.read("lidar"), laser)
         self.assertGreater(rig.read("proprio")["time_s"], imu["time_s"])
+
+        # Check the near end of the depth range against the same physical wall.
+        data.qpos[0] = 0.95
+        data.time += 1 / STEREO_HZ
+        mj.mj_forward(model, data)
+        self.assertAlmostEqual(rig.read("stereo")["depth_sectors_m"][1][1], 0.38, delta=0.05)
 
         # Providers are installed inside the plant. A channel can only be read.
         rig.register_sensor("calibration", 5, lambda: {"volts": 2.5})

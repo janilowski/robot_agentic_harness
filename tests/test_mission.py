@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import sys
@@ -26,7 +27,7 @@ class MissionTests(unittest.TestCase):
         with patch("sys.argv", ["demo.py", "--offline", "--headless"]), \
                 patch("demo.run_trial", return_value={"error": None}) as run, patch("builtins.print"):
             main()
-        run.assert_called_once_with("Offline reactive instrument check.", 42, True, True, None, "arena")
+        run.assert_called_once_with("Offline reactive instrument check.", 42, True, True, None, "arena", frames_dir=None)
 
     def test_invalid_report_path_stops_before_mission(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -44,7 +45,7 @@ class MissionTests(unittest.TestCase):
             path.parent.mkdir()
             path.write_text("previous report")
 
-            def finish(*args):
+            def finish(*args, **kwargs):
                 self.assertEqual(path.read_text(), "previous report")
                 path.parent.rename(Path(tmp) / "moved")
                 return result
@@ -56,12 +57,39 @@ class MissionTests(unittest.TestCase):
                 self.assertTrue(failure.exception.code)
                 self.assertEqual(json.loads(out.getvalue()), result)
 
+    def test_scored_cli_archives_failed_run_without_explicit_report(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            argv = ["demo.py", "--offline", "--headless", "--trial", "approach", "--history-dir", tmp]
+            with patch("sys.argv", argv), patch("demo.World", side_effect=RuntimeError("test startup failure")), \
+                    patch("sys.stdout"), patch("sys.stderr"), self.assertRaises(SystemExit):
+                main()
+            paths = list(Path(tmp).glob("*.json"))
+            self.assertEqual(len(paths), 1)
+            run = json.loads(paths[0].read_text())
+            self.assertEqual(run["trial"], "approach")
+            self.assertEqual(run["evaluation"]["failure_reasons"], ["run_error"])
+            self.assertIn("test startup failure", run["error"])
+            self.assertIn("source_sha256", run)
+
+    def test_history_write_failure_preserves_requested_report(self):
+        result = {"error": None, "actions": [{"tool": "observe"}], "evaluation": {"success": False}}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "explicit.json"
+            argv = ["demo.py", "--offline", "--trial", "survey", "--history-dir", tmp, "--report", str(path)]
+            with patch("sys.argv", argv), patch("demo.run_trial", return_value=result), \
+                    patch("demo.save_run", side_effect=OSError("disk full")), patch("sys.stdout", new_callable=StringIO) as out:
+                with self.assertRaisesRegex(SystemExit, "Could not save benchmark history"):
+                    main()
+            self.assertEqual(json.loads(path.read_text()), result)
+            self.assertEqual(json.loads(out.getvalue()), result)
+
     @patch.dict(os.environ, {"OPENAI_API_KEY": "test-key", "MJPYTHON_BIN": "mjpython"})
     def test_university_cli_defaults_to_exploration(self):
         with patch("sys.argv", ["demo.py", "--scene", "university", "--seed", "31"]), \
                 patch("demo.run_trial", return_value={"error": None}) as run, patch("builtins.print"):
             main()
-        run.assert_called_once_with("Explore the room and describe what you see.", 31, False, False, None, "university")
+        run.assert_called_once_with("Explore the room and describe what you see.", 31, False, False, None, "university",
+                                    frames_dir=None)
 
     def test_university_cannot_score_arena_targets(self):
         with patch("demo.start_agent") as start:
@@ -71,10 +99,29 @@ class MissionTests(unittest.TestCase):
         self.assertFalse(report["evaluation"]["success"])
         start.assert_not_called()
 
+    @patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"})
+    def test_lab_trial_selects_university_and_rejects_an_explicit_arena(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            argv = ["demo.py", "--trial", "patrol", "--headless", "--history-dir", tmp]
+            with patch("sys.argv", argv), patch("demo.run_trial", return_value={"error": None}) as run, \
+                    patch("demo.save_run"), patch("builtins.print"):
+                main()
+        self.assertEqual(run.call_args.args[-2:], ("patrol", "university"))
+        with patch("demo.start_agent") as start:
+            report = run_trial("Inspect.", 1, offline=False, headless=True, trial="inspection", scene="arena")
+        self.assertIn("--scene university", report["error"])
+        start.assert_not_called()
+
     @patch.dict(os.environ, {"OPENAI_API_KEY": ""})
     def test_isolated_offline_worker_uses_only_instruments(self):
-        report = run_trial("Explore the room.", 42, offline=True, headless=True)
-        self.assertIsNone(report["error"])
+        with tempfile.TemporaryDirectory() as tmp:
+            report = run_trial("Explore the room.", 42, offline=True, headless=True, frames_dir=Path(tmp))
+            self.assertIsNone(report["error"])
+            frames = sorted(Path(report["frames_dir"]).glob("*.jpg"))
+            observations = [a["result"] for a in report["actions"] if a["tool"] == "observe"]
+            for index, (frame, reading) in enumerate(zip(frames, observations, strict=True), start=1):
+                self.assertEqual(frame.name, f"{index:03d}-{reading['camera_time_s']:.3f}s.jpg")
+                self.assertEqual(hashlib.sha256(frame.read_bytes()).hexdigest(), reading["image_sha256"])
         self.assertFalse(report["claim"]["success"])
         self.assertEqual(report["usage"], {})
         actions = report["actions"]

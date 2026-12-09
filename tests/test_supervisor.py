@@ -12,7 +12,7 @@ from demo import run_trial
 class SupervisorTests(unittest.TestCase):
     def run_worker(self, code, exchange, timeout=1.5, trial=None):
         world = SimpleNamespace(exchange=exchange, ticks=0, data=SimpleNamespace(time=1.0), close=Mock(),
-                                objects=[], trace=[[1.0, 0, 0, 0, 1]])
+                                objects=[], trace=[[1.0, 0, 0, 0, 1]], camera_views=[])
         worker = subprocess.Popen([sys.executable, "-u", "-c", "import json,sys,time\n" + code],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         with patch("demo.World", return_value=world), patch("demo.start_agent", return_value=worker), \
@@ -32,6 +32,7 @@ sys.exit(7)
 """, Mock(), trial="survey")
         self.assertFalse(result["evaluation"]["success"])
         self.assertTrue(result["evaluation"]["claimed_success"])
+        self.assertIn("run_error", result["evaluation"]["failure_reasons"])
         self.assertIn("7", result["error"])
 
     def test_partial_worker_message_cannot_block_past_deadline(self):
@@ -79,3 +80,6 @@ assert json.loads(sys.stdin.readline()) == {'ok':True}
         self.assertEqual(result["seed"], 99)
         self.assertIn("Could not compile", result["error"])
         self.assertFalse(result["evaluation"]["success"])
+        self.assertEqual(result["evaluation"]["failure_reasons"], ["run_error"])
+        self.assertEqual(result["trial"], "approach")
+        self.assertIn("started_at", result)
